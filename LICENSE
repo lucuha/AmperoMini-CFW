@@ -1,0 +1,83 @@
+SOURCE AVAILABLE NON-COMMERCIAL LICENSE
+Version 1.0
+
+Copyright (c) 2026 Hotone Audio Co., Ltd.
+All rights reserved except as expressly licensed below.
+
+IMPORTANT: Replace the bracketed copyright-holder name before publication. This is a custom, non-OSI-approved, source-available license. It is not an open-source license under the Open Source Definition.
+
+1. Definitions
+
+"Licensor" means the copyright holder identified above, or any entity authorized by that holder to license the Covered Code.
+
+"Covered Code" means the source code and accompanying materials specifically distributed by the Licensor under this License, excluding any components identified as separately licensed.
+
+"Modification" means a modification of, or work based upon, the Covered Code to the extent that it incorporates or adapts copyright-protected expression from the Covered Code.
+
+"Original Device" means an authentic hardware product manufactured or officially distributed by the Licensor for which the Covered Code was released.
+
+"Non-Commercial Purpose" means a purpose that is not primarily intended for or directed toward commercial advantage, monetary compensation, the provision of paid services, or the commercial exploitation of the Covered Code or a Modification. Receiving payment, charging fees, using the code in a product or service offered for sale, or incorporating it into a commercial product is not a Non-Commercial Purpose. Independent works containing no Covered Code are outside the scope of this definition and this License.
+
+2. Limited License Grant
+
+Subject to compliance with this License, the Licensor grants each recipient a worldwide, non-exclusive, royalty-free, non-transferable license, for the duration of the applicable copyright, to:
+
+(a) access, read, copy, study, and modify the Covered Code solely for Non-Commercial Purposes;
+(b) compile and run the Covered Code or Modifications solely for Non-Commercial Purposes, including on Original Devices lawfully obtained by the user; and
+(c) reproduce and distribute verbatim copies of the Covered Code and non-commercial Modifications, in source or binary form, without charging a fee, provided the conditions in Section 3 are met.
+
+Recipients of permitted copies receive their rights directly under this License from the Licensor. No sublicensing is granted.
+
+3. Conditions on Distribution
+
+Any permitted distribution must:
+
+(a) retain the Licensor's copyright notices, this complete License, and applicable third-party notices;
+(b) clearly identify any changes made and state that the resulting work is unofficial and not endorsed or supported by the Licensor;
+(c) include or provide an accessible copy of the corresponding source code for any distributed binary of a Modification that contains Covered Code; and
+(d) not impose terms that purport to grant broader rights to the Covered Code than this License grants.
+
+4. Commercial Restrictions
+
+Without the Licensor's prior written authorization, no recipient may:
+
+(a) use the Covered Code or Modifications to manufacture, sell, or distribute third-party hardware products;
+(b) sell, license for a fee, or otherwise commercially distribute the Covered Code or derivative firmware;
+(c) incorporate Covered Code into commercial software, firmware, hardware, products, or paid services; or
+(d) otherwise commercially exploit the Covered Code or Modifications.
+
+This License does not govern independently created works that do not incorporate or adapt protected expression from the Covered Code. It does not grant rights in any separate APIs, patents, trademarks, or third-party materials.
+
+5. Third-Party Components
+
+Components accompanied by their own license terms remain governed by those terms. If a third-party component cannot lawfully be redistributed under this License, this License does not authorize its redistribution. Recipients must comply with all applicable third-party license obligations.
+
+6. No Trademark or Patent License
+
+No trademark, trade name, logo, service mark, or patent license is granted by this License, except to the extent any rights cannot lawfully be withheld under applicable law. No recipient may imply that a Modification is official, certified, endorsed, or supported by the Licensor.
+
+7. No Support; No Warranty
+
+The Covered Code is supplied "AS IS," without any warranty of any kind, express or implied, to the maximum extent permitted by applicable law. The Licensor does not undertake to provide technical support, maintenance, updates, fixes, compatibility testing, or review of contributions.
+
+Use of unofficial firmware may cause device malfunction, loss of data, failure to boot, or hardware damage. Statutory consumer rights and obligations that cannot lawfully be excluded remain unaffected.
+
+8. Limitation of Liability
+
+To the maximum extent permitted by applicable law, the Licensor shall not be liable for any damages arising from the use, modification, distribution, or operation of the Covered Code or Modifications, including indirect, consequential, special, or incidental damages. Nothing in this License excludes or limits liability that cannot lawfully be excluded or limited.
+
+9. Termination
+
+Rights under this License terminate automatically if a recipient materially breaches its terms. If the recipient ceases the violation and remedies it within 30 days after becoming aware of it, the license is reinstated prospectively unless the Licensor has already given written notice of termination for that breach. Termination does not terminate licenses validly granted to downstream recipients who remain in compliance.
+
+10. Reservation of Rights and Changes
+
+All rights not expressly granted are reserved. The Licensor may publish subsequent versions of the Covered Code under different terms or stop publishing new versions, without retroactively withdrawing permissions validly granted for copies already received under this License, except as provided in Section 9.
+
+11. Relationship to Project Disclaimer
+
+The repository's disclaimers provide additional explanation of project status and risks. If they conflict with this License regarding the scope of rights to use, modify, or distribute the Covered Code, this License controls.
+
+12. Language
+
+The English text of this LICENSE is the authoritative license text. Any translation, including LICENSE_CN.md, is provided for convenience only. In the event of inconsistency, the English text controls.

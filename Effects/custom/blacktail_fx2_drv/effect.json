@@ -1,0 +1,27 @@
+{
+  "name": "BlackTail",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../blacktail_fx1/black_tail.c"
+  ],
+  "rewrite_of": "FX2_DRV/07_BlackTail.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Filter",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

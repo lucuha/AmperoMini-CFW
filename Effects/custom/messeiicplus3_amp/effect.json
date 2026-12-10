@@ -1,0 +1,42 @@
+{
+  "name": "MesseIICPlus3",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/23_MesseIICPlus3.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Presence",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Master",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 63
+    },
+    {
+      "name": "Middle",
+      "max": 100,
+      "default": 33
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 35
+    }
+  ]
+}

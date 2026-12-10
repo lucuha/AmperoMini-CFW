@@ -1,0 +1,37 @@
+{
+  "name": "Jetter",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../jetter_fx1/jetter.c"
+  ],
+  "rewrite_of": "FX2_DRV/42_Jetter.bin",
+  "params": [
+    {
+      "name": "Depth",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "Pre Delay",
+      "max": 100,
+      "default": 27
+    },
+    {
+      "name": "Feedback",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "Sync",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

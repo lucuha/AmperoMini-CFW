@@ -1,0 +1,27 @@
+{
+  "name": "AmpageFilp",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/49_AmpageFilp.bin",
+  "params": [
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

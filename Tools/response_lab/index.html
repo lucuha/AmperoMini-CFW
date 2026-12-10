@@ -1,0 +1,248 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ampero Response Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#0d141b;--panel:#16222d;--line:#314455;--ink:#eff5fa;--muted:#afc2d0;--cyan:#61dedd;--gold:#ffc275}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1440px;margin:auto;padding:25px} header{margin-bottom:20px} h1{margin:0;font-size:clamp(25px,4vw,42px);letter-spacing:-.035em} h2{margin:0 0 10px;font-size:16px} p{margin:5px 0}
+.muted,small{color:var(--muted)} .tag{color:var(--cyan);letter-spacing:.15em;font:bold 12px monospace}
+.layout{display:grid;grid-template-columns:minmax(274px,330px) minmax(0,1fr);gap:14px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:13px}
+select,input,button{font:inherit} select,input[type=number],input[type=search],button{border:1px solid #4b6070;color:var(--ink);background:#0e1923;border-radius:6px;padding:7px 9px;width:100%;min-width:0}
+button{width:auto;cursor:pointer} button.primary{background:var(--cyan);color:#071315;border-color:var(--cyan);font-weight:750} button:disabled{opacity:.48;cursor:default} label{display:block} input[type=range]{min-width:0;width:100%;accent-color:var(--cyan)}
+.field{margin:10px 0} .split{display:grid;grid-template-columns:1fr 1fr;gap:10px} .control{border-bottom:1px solid var(--line);padding:6px 0;display:grid;grid-template-columns:1fr 68px;gap:1px 10px;align-items:center} .control label{grid-column:1/-1}
+.controls{max-height:530px;overflow:auto;padding-right:4px} .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+canvas{display:block;width:100%;height:clamp(315px,53vh,550px);touch-action:none} #chart-title{font-weight:bold} #hover{min-height:1.5em;font-variant-numeric:tabular-nums} #status{min-height:1.5em;color:var(--cyan)} #status.error{color:#ffaf9e}
+progress{width:100%;height:9px;accent-color:var(--cyan)} [hidden]{display:none!important}
+@media(max-width:820px){main{padding:12px}.layout{grid-template-columns:1fr}.layout>section{grid-row:1}.controls{max-height:320px}}
+</style>
+<main>
+<header><div class="tag">OFFLINE DSP ANALYZER · 44.1 kHz</div><h1>Ampero Response Lab</h1><p class="muted">Ampero Miniの実DSPをPCで実行。音の変化を周波数ごとに比較。</p></header>
+<div class="layout">
+<aside>
+<div class="card"><h2>エフェクト</h2>
+<input type="search" id="search" placeholder="名前で絞り込み" aria-label="エフェクト検索">
+<div class="field"><select id="effect" aria-label="エフェクト"></select></div>
+<div id="asset-row" hidden><label id="asset-label" for="asset"></label><input type="file" id="asset"><small id="asset-note"></small></div>
+<div class="actions"><button id="reset">初期値</button></div><div id="params" class="controls"></div></div>
+</aside>
+<section>
+<div class="card">
+<div class="split"><label>測定方式<select id="mode"><option value="impulse">インパルス（速い・EQ / リバーブ向け）</option><option value="tone">段階サイン波（歪み・コンプ向け）</option></select></label>
+<label>表示チャンネル<select id="channel"><option value="both">L / R</option><option value="0">L</option><option value="1">R</option></select></label></div>
+<div class="split field"><label>入力ピーク dBFS<input id="level" type="number" min="-72" max="-1" value="-18"></label><label>テンポ BPM<input id="bpm" type="number" min="40" max="280" value="120"></label></div>
+<div class="split"><label id="secs-label">観測時間（秒）<input id="seconds" type="number" min="0.2" max="12" step="0.1" value="1.0"></label><label id="points-row" hidden>周波数点数<select id="points"><option>12</option><option selected>24</option><option>40</option><option>64</option></select></label></div>
+<div class="actions"><button class="primary" id="run">測定</button><button id="cancel" disabled>停止</button><label><input type="checkbox" id="auto" checked> 変更後に自動測定</label></div>
+<div id="status" role="status">初期化中…</div><progress id="progress" hidden></progress>
+</div>
+<div class="card"><div id="chart-title">周波数 × レベル</div><canvas id="chart" role="img" aria-label="対数周波数スケールの測定グラフ"></canvas>
+<div id="hover" class="muted">グラフにカーソルを合わせると数値を表示</div>
+<div class="actions"><button id="pin" disabled>現在の線を比較に固定</button><button id="clear" disabled>固定を解除</button><button id="csv" disabled>CSV保存</button></div>
+<small id="explain">FFTで計算した入力相対の出力レベル。歪みやモジュレーションでは固定の周波数特性ではありません。</small>
+</div>
+</section>
+</div>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), key="__SESSION_KEY__";
+let effects=[], params=[], file=null, revision=0, timer, busy=false, rerun=false, ready=false;
+let runningId=null, cancelSent=false;
+let pendingEdit=Promise.resolve(), current=null, pinned=null, plot=null, knobRows=[];
+const colours=["#61dedd","#ffc275","#b0a6ff","#ff94c3"];
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function api(path,body){
+ const opt={headers:{"X-Lab-Key":key}};
+ if(body!==undefined){opt.method="POST";opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body);}
+ const res=await fetch("/api/"+path,opt), j=await res.json();
+ if(!res.ok)throw Error(j.error);return j;
+}
+function status(text,error=false){$("status").textContent=text;$("status").classList.toggle("error",error);}
+function populate(preferred){
+ const old=$("effect").value, query=$("search").value.trim().toLowerCase();
+ $("effect").replaceChildren(); const groups=new Map();
+ const candidates=effects.filter(e=>(e.name+" "+e.group).toLowerCase().includes(query));
+ for(const e of candidates){
+  if(!groups.has(e.group)){const g=document.createElement("optgroup");g.label=e.group;groups.set(e.group,g);$("effect").append(g);}
+  const o=new Option(e.name+(e.asset?" *":""),e.id);groups.get(e.group).append(o);
+ }
+ if(preferred)$("effect").value=preferred;
+ else if(candidates.some(e=>e.id===old))$("effect").value=old;
+ if($("effect").value!==old)choose(true);
+}
+function controls(p,rebuild){
+ params=p;
+ if(rebuild){
+  knobRows=[];$("params").replaceChildren();
+  p.forEach((v,i)=>{
+   const row=document.createElement("div");row.className="control";
+   const label=document.createElement("label");label.htmlFor="knob"+i;label.textContent=v.label;
+   const bar=document.createElement("input");bar.type="range";bar.id="knob"+i;
+   const num=document.createElement("input");num.type="number";num.setAttribute("aria-label",v.label+" の値");
+   let idle, active=false;
+   bar.onpointerdown=()=>{active=true;};
+   bar.onpointerup=bar.onpointercancel=()=>{active=false;};
+   bar.oninput=()=>{
+    num.value=bar.value;clearTimeout(idle);
+    idle=setTimeout(()=>{if(bar.isConnected)edit(i,+bar.value);},220);
+   };
+   bar.onchange=()=>{clearTimeout(idle);if(bar.isConnected)edit(i,+bar.value);};
+   num.onchange=()=>{if(num.value!=="")edit(i,Math.max(+num.min,Math.min(+num.max,Math.round(+num.value))));else num.value=params[i].value;};
+   knobRows.push([bar,num,()=>active]);row.append(label,bar,num);$("params").append(row);
+  });
+ }
+ p.forEach((v,i)=>{
+  const [bar,num,active]=knobRows[i];
+  for(const node of [bar,num]){node.min=v.low;node.max=v.high;node.step=1;if(!active())node.value=v.value;}
+ });
+}
+async function choose(clearFile){
+ const ticket=++revision;ready=false;current=null;draw();$("pin").disabled=$("csv").disabled=true;controls([],true);
+ const e=effects.find(x=>x.id===$("effect").value);
+ if(!e){$("asset-row").hidden=true;status("一致するエフェクトがありません。");return;}
+ if(clearFile){file=null;$("asset").value="";}
+ $("asset-row").hidden=!e.asset;
+ $("asset").accept=e.asset==="wav"?".wav":".nam";
+ $("asset-label").textContent=e.asset==="wav"?"WAVインパルス応答":"A2 Lite .nam ファイル";
+ $("asset-note").textContent=e.asset==="wav"?"Factory CABのIRデータは付属しません。対応するWAVを指定してください。":"対応: 48 kHz / v0.7.0 / A2 Lite";
+ try{
+  const p=await api("params",{effect:e.id});if(ticket!==revision)return;
+  controls(p,true);ready=true;
+  status(e.asset&&!file?"測定するファイルを選択してください。":"測定できます。");
+  queue();
+ }catch(e){if(ticket===revision)status(e.message,true);}
+}
+function edit(index,value){
+ const effect=$("effect").value, requestedAt=revision;
+ pendingEdit=pendingEdit.then(async()=>{
+  if(effect!==$("effect").value||requestedAt!==revision||!ready)return;
+  const ticket=revision;
+  try{
+   const p=await api("params",{effect,values:params.map(x=>x.value),edit:[index,value]});
+   if(ticket!==revision)return;
+   controls(p,false);queue();
+  }catch(e){if(ticket===revision){controls(params,false);status(e.message,true);}}
+ });
+}
+function queue(){
+ clearTimeout(timer);
+ if($("auto").checked)timer=setTimeout(()=>{
+  if(busy){rerun=true;stopCurrent();}else run();
+ },350);
+}
+function assetData(f){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(",",2)[1]);reader.onerror=reject;reader.readAsDataURL(f);});}
+function stopCurrent(){
+ if(runningId&&!cancelSent){
+  cancelSent=true;
+  api("cancel",{id:runningId}).catch(e=>status(e.message,true));
+ }
+}
+async function run(){
+ clearTimeout(timer);if(!ready)return;
+ if(busy){rerun=true;stopCurrent();return;}
+ const effect=$("effect").value,e=effects.find(x=>x.id===effect),ticket=revision,snapshot=file;
+ if(!e||e.asset&&!snapshot)return;
+ const inputs={effect,values:params.map(x=>x.value),mode:$("mode").value,level:+$("level").value,
+               bpm:+$("bpm").value,seconds:+$("seconds").value,points:+$("points").value};
+ busy=true;$("progress").hidden=false;$("progress").removeAttribute("value");status("測定中…");
+ try {
+  if(snapshot)inputs.asset=await assetData(snapshot);
+  const {id}=await api("measure",inputs);runningId=id;cancelSent=false;$("cancel").disabled=false;if(rerun)stopCurrent();
+  for(;;){
+   await wait(120);const j=await api("job/"+id);
+   if(j.status==="running"){
+    if(j.total>1){$("progress").max=j.total;$("progress").value=j.done;if(ticket===revision)status("測定中 "+j.done+" / "+j.total);}
+    continue;
+   }
+   if(j.status==="error")throw Error(j.error);
+   if(j.status==="cancelled"){if(ticket===revision)status("測定を停止しました。");break;}
+   if(ticket!==revision||rerun||cancelSent)break;
+   current=j;draw();$("pin").disabled=$("csv").disabled=false;
+   status("測定完了： "+j.label+" / "+j.level+" dBFS peak"+(j.cached?"（前回の結果）":""));
+   break;
+  }
+ }catch(err){if(ticket===revision)status(err.message||"測定エラー",true);}
+ finally{runningId=null;$("cancel").disabled=true;busy=false;$("progress").hidden=true;if(rerun){rerun=false;run();}}
+}
+function series(j,ghost=false){
+ if(!j)return [];
+ const fields=j.mode==="tone"?["fundamental","total"]:["impulse"];
+ const channels=$("channel").value==="both"?[0,1]:[+$("channel").value];
+ return fields.flatMap((f,i)=>channels.map(c=>({hz:j.result.hz,v:j.result[f].map(row=>row[c]),
+  label:(ghost?"比較 ":"")+({impulse:"FFT",fundamental:"基本波",total:"全帯域 RMS"}[f])+" "+(c?"R":"L"),
+  color:colours[i*2+c], dashed:ghost||c===1, ghost})));
+}
+function draw(){
+ const c=$("chart"),r=c.getBoundingClientRect(), d=window.devicePixelRatio||1;
+ if(!r.width||!r.height)return;
+ c.width=Math.round(r.width*d);c.height=Math.round(r.height*d);
+ const ctx=c.getContext("2d");ctx.scale(d,d);
+ const left=50,right=r.width-14, top=26,bottom=r.height-46;
+ const a=series(current), b=series(pinned,true), all=[...b,...a];
+ let min=-30,max=12;
+ const vals=all.flatMap(s=>s.v);
+ if(vals.length){min=Math.min(min,Math.floor(Math.min(...vals)/12)*12);max=Math.max(max,Math.ceil(Math.max(...vals)/12)*12);}
+ const x=hz=>left+Math.log(hz/20)/Math.log(1000)*(right-left);
+ const y=db=>bottom-(db-min)/(max-min)*(bottom-top);
+ ctx.font="12px system-ui";ctx.textAlign="right";
+ let delta=max-min>90?24:12;
+ for(let db=Math.ceil(min/delta)*delta;db<=max;db+=delta){
+  ctx.strokeStyle=db===0?"#728896":"#304251";
+  ctx.beginPath();ctx.moveTo(left,y(db));ctx.lineTo(right,y(db));ctx.stroke();
+  ctx.fillStyle="#afc2d0";ctx.fillText(db+"",left-7,y(db)+4);
+ }
+ ctx.textAlign="center";
+ for(const hz of [20,50,100,200,500,1000,2000,5000,10000,20000]){
+  ctx.strokeStyle="#304251";ctx.beginPath();ctx.moveTo(x(hz),top);ctx.lineTo(x(hz),bottom);ctx.stroke();
+  if(r.width>590||[20,100,1000,10000,20000].includes(hz))
+   ctx.fillText(hz>=1000?hz/1000+"k":hz,x(hz),bottom+16);
+ }
+ ctx.fillText("Hz",(left+right)/2,bottom+36);ctx.fillText("dB",left-26,top-7);
+ ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
+ for(const s of all){
+  ctx.strokeStyle=s.ghost?"#8fa4b0":s.color;ctx.lineWidth=s.ghost?1.5:2;
+  ctx.setLineDash(s.dashed?[5,4]:[]);ctx.globalAlpha=s.ghost?.65:.9;ctx.beginPath();
+  s.hz.forEach((f,i)=>i?ctx.lineTo(x(f),y(s.v[i])):ctx.moveTo(x(f),y(s.v[i])));ctx.stroke();
+ }
+ ctx.restore();plot={left,right,x,a:all};
+ $("chart-title").textContent=current?current.label+(pinned?"  /  比較: "+pinned.label:""):"周波数 × レベル";
+ $("explain").textContent=current?.mode==="tone"
+ ? "水色／橙 = 基本波 L／R、紫／桃 = 全帯域 RMS L／R。各点は同じ入力レベルの別々のサイン波です。"
+ : "水色 = L、橙 = R（破線）、灰色 = 固定した比較線。FFTは設定した観測時間内。非線形／時間変動系では入力と測定条件に依存します。";
+}
+$("chart").onpointermove=e=>{
+ if(!plot||!plot.a.length)return;
+ const at=e.clientX-$("chart").getBoundingClientRect().left;
+ if(at<plot.left||at>plot.right)return;
+ const target=20*1000**((at-plot.left)/(plot.right-plot.left));
+ $("hover").textContent=plot.a.map(s=>{
+  let best=0;
+  for(let i=1;i<s.hz.length;i++)if(Math.abs(Math.log(s.hz[i]/target))<Math.abs(Math.log(s.hz[best]/target)))best=i;
+  return s.label+" "+Math.round(s.hz[best])+" Hz: "+s.v[best].toFixed(1)+" dB";
+ }).join("  ·  ");
+};
+$("pin").onclick=()=>{pinned=current;$("clear").disabled=false;draw();};
+$("clear").onclick=()=>{pinned=null;$("clear").disabled=true;draw();};
+$("csv").onclick=()=>{
+ if(!current)return;
+ const s=series(current), lines=[["Hz",...s.map(x=>x.label)].join(",")];
+ s[0].hz.forEach((f,i)=>lines.push([f.toFixed(3),...s.map(x=>x.v[i].toFixed(4))].join(",")));
+ const u=URL.createObjectURL(new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));
+ const a=document.createElement("a");a.href=u;a.download="ampero-response.csv";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
+};
+$("mode").onchange=()=>{
+ const tone=$("mode").value==="tone";
+ $("points-row").hidden=!tone;$("seconds").max=tone?3:12;$("seconds").value=tone?.3:1;queue();
+};
+$("asset").onchange=()=>{
+ const f=$("asset").files[0];if(f&&f.size>10*1024*1024){$("asset").value="";file=null;status("ファイルは10 MiBまでです。",true);return;}
+ file=f||null;++revision;queue();
+};
+$("effect").onchange=()=>choose(true);$("search").oninput=populate;
+$("reset").onclick=()=>choose(false);$("run").onclick=run;
+$("cancel").onclick=()=>{rerun=false;clearTimeout(timer);stopCurrent();};
+$("auto").onchange=()=>{$("auto").checked?queue():clearTimeout(timer);};
+$("channel").onchange=draw;for(const id of ["level","bpm","seconds","points"])$(id).onchange=queue;
+window.addEventListener("resize",draw);
+api("effects").then(items=>{effects=items;populate("5:0");}).catch(e=>status(e.message,true));
+</script>
+</html>

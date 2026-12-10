@@ -1,0 +1,32 @@
+{
+  "name": "RingMod",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "../ringmod_fx1/ring_mod.c"
+  ],
+  "rewrite_of": "FX3_MOD/27_RingMod.bin",
+  "params": [
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 75
+    },
+    {
+      "name": "Freq",
+      "max": 100,
+      "default": 85
+    },
+    {
+      "name": "Fine",
+      "max": 100,
+      "default": 0
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 75
+    }
+  ]
+}

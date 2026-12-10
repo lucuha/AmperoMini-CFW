@@ -1,0 +1,27 @@
+{
+  "name": "CleanOcta",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "clean_octa.c"
+  ],
+  "rewrite_of": "FX1/13_CleanOcta.bin",
+  "params": [
+    {
+      "name": "Low Oct",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "High Oct",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Dry",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

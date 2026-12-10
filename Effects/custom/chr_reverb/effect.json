@@ -1,0 +1,41 @@
+{
+  "name": "CHR Reverb",
+  "groups": [
+    "REVB"
+  ],
+  "sources": [
+    "reverb.c"
+  ],
+  "params": [
+    {
+      "name": "LEVEL",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "MIX",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "FEEDBACK",
+      "max": 99,
+      "default": 60
+    },
+    {
+      "name": "HI CUT",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "LO CUT",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "HI DAMP",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

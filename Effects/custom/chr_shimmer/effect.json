@@ -1,0 +1,75 @@
+{
+  "name": "CHR Shimmer",
+  "groups": [
+    "REVB"
+  ],
+  "sources": [
+    "shimmer.c"
+  ],
+  "params": [
+    {
+      "name": "MIX",
+      "max": 100,
+      "default": 40
+    },
+    {
+      "name": "DECAY +10",
+      "max": 290,
+      "default": 70
+    },
+    {
+      "name": "SHIM",
+      "max": 100,
+      "default": 55
+    },
+    {
+      "name": "VOICE",
+      "max": 2,
+      "default": 0,
+      "labels": [
+        "+12",
+        "+19",
+        "-12"
+      ]
+    },
+    {
+      "name": "LOW +20",
+      "max": 780,
+      "default": 100
+    },
+    {
+      "name": "HIGH +10",
+      "max": 150,
+      "default": 70
+    },
+    {
+      "name": "PRE MS",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "MOD",
+      "max": 100,
+      "default": 25
+    },
+    {
+      "name": "WIDTH",
+      "max": 100,
+      "default": 100
+    },
+    {
+      "name": "TRAIL",
+      "max": 1,
+      "default": 1,
+      "labels": [
+        "OFF",
+        "ON"
+      ]
+    },
+    {
+      "name": "VOL +60",
+      "max": 72,
+      "default": 60
+    }
+  ]
+}

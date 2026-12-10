@@ -1,0 +1,14 @@
+{
+  "_comment": "Example: copy to selection.json. Speeds up 34 stock effects (optimize), FX1 slot 49 (Helicopter) becomes ExampleTrem, and ExampleTrem is added after FX3_MOD slot 29.",
+  "optimize": true,
+  "FX1": {
+    "replace": {
+      "49": "custom:example_trem"
+    }
+  },
+  "FX3_MOD": {
+    "append": [
+      "custom:example_trem"
+    ]
+  }
+}

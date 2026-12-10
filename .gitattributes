@@ -1,0 +1,9 @@
+# Preserve the original bytes of imported application, SDK and Keil files.
+MainDSP/** -text
+MainMCU/** -text
+Drivers/** -text
+Components/** -text
+SDK/** -text
+Tools/**/*.bin binary
+Effects/**/*.bin binary
+Tools/*.cmd text eol=crlf

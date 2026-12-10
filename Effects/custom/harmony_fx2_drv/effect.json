@@ -1,0 +1,37 @@
+{
+  "name": "Harmony",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../harmony_fx1/harmony.c"
+  ],
+  "rewrite_of": "FX2_DRV/30_Harmony.bin",
+  "params": [
+    {
+      "name": "Hi Pitch",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "Low Pitch",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "Dry",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Hi Volume",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Low Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

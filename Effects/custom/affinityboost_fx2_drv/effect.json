@@ -1,0 +1,32 @@
+{
+  "name": "AffinityBoost",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../affinityboost_fx1/affinity_boost.c"
+  ],
+  "rewrite_of": "FX2_DRV/18_AffinityBoost.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "name": "BlackTwin",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/02_BlackTwin.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 35
+    },
+    {
+      "name": "Master",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "Middle",
+      "max": 100,
+      "default": 33
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "Bright",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

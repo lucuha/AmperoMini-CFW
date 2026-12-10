@@ -1,0 +1,17 @@
+{
+  "name": "AcousticRefiner",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "acoustic_refiner.c"
+  ],
+  "rewrite_of": "FX3_MOD/17_AcousticRefiner.bin",
+  "params": [
+    {
+      "name": "Shape",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

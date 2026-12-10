@@ -1,0 +1,16 @@
+{
+  "name": "RingEko",
+  "groups": ["DLY"],
+  "sources": ["ring_eko.c"],
+  "rewrite_of": "DLY/14_RingEko.bin",
+  "params": [
+    {"name": "Dly Mix", "max": 100, "default": 50},
+    {"name": "Feedback", "max": 100, "default": 50},
+    {"name": "Time", "max": 3980, "default": 430},
+    {"name": "Ring Mix", "max": 100, "default": 50},
+    {"name": "Freq", "max": 100, "default": 50},
+    {"name": "Tone", "max": 100, "default": 50},
+    {"name": "Sync", "max": 1, "default": 0},
+    {"name": "Trail", "max": 1, "default": 0}
+  ]
+}

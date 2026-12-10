@@ -1,0 +1,22 @@
+{
+  "name": "FastGate",
+  "groups": [
+    "NR"
+  ],
+  "sources": [
+    "gate.c"
+  ],
+  "rewrite_of": "NR/01_FastGate.bin",
+  "params": [
+    {
+      "name": "Threshold",
+      "max": 255,
+      "default": 20
+    },
+    {
+      "name": "Mode",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

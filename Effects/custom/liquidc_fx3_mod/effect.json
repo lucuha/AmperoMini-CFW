@@ -1,0 +1,17 @@
+{
+  "name": "LiquidC",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "liquid_c.c"
+  ],
+  "rewrite_of": "FX3_MOD/02_LiquidC.bin",
+  "params": [
+    {
+      "name": "Mode",
+      "max": 3,
+      "default": 0
+    }
+  ]
+}

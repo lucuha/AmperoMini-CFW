@@ -1,0 +1,42 @@
+{
+  "name": "EmperorClean",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/05_EmperorClean.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Presence",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "Master",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Middle",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 37
+    }
+  ]
+}

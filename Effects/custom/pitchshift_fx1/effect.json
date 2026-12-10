@@ -1,0 +1,32 @@
+{
+  "name": "PitchShift",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "pitch_shift.c"
+  ],
+  "rewrite_of": "FX1/53_PitchShift.bin",
+  "params": [
+    {
+      "name": "Pitch",
+      "max": 48,
+      "default": 36
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Position",
+      "max": 100,
+      "default": 0
+    },
+    {
+      "name": "Dry",
+      "max": 100,
+      "default": 0
+    }
+  ]
+}

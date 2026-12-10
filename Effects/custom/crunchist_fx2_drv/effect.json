@@ -1,0 +1,27 @@
+{
+  "name": "Crunchist",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../crunchist_fx1/crunchist.c"
+  ],
+  "rewrite_of": "FX2_DRV/10_Crunchist.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "name": "Satisfaction",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "../satisfaction_fx1/satisfaction.c"
+  ],
+  "rewrite_of": "FX3_MOD/24_Satisfaction.bin",
+  "params": [
+    {
+      "name": "Saturation",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Output",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "High Cut",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

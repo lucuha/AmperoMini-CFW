@@ -1,0 +1,22 @@
+{
+  "name": "TeleLine",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../teleline_fx1/tele_line.c"
+  ],
+  "rewrite_of": "FX2_DRV/31_TeleLine.bin",
+  "params": [
+    {
+      "name": "Noise",
+      "max": 100,
+      "default": 15
+    },
+    {
+      "name": "Shake",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

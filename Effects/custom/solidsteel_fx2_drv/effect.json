@@ -1,0 +1,37 @@
+{
+  "name": "SolidSteel",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../solidsteel_fx1/solid_steel.c"
+  ],
+  "rewrite_of": "FX2_DRV/12_SolidSteel.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Mode",
+      "max": 2,
+      "default": 1
+    },
+    {
+      "name": "Blend",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

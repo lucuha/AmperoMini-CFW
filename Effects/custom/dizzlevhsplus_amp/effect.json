@@ -1,0 +1,42 @@
+{
+  "name": "DizzleVHSPlus",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/45_DizzleVHSPlus.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Presence",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Master",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Middle",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 75
+    }
+  ]
+}

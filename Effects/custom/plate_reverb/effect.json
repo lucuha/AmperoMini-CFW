@@ -1,0 +1,32 @@
+{
+  "name": "Plate",
+  "groups": [
+    "REVB"
+  ],
+  "sources": [
+    "plate_reverb.c"
+  ],
+  "rewrite_of": "REVB/03_Plate.bin",
+  "params": [
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 40
+    },
+    {
+      "name": "Decay",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "High Damp",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Trail",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

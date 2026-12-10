@@ -1,0 +1,27 @@
+{
+  "name": "TweedPrince",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/08_TweedPrince.bin",
+  "params": [
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 35
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Output",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

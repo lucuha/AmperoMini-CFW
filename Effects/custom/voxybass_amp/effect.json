@@ -1,0 +1,27 @@
+{
+  "name": "VoxyBass",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "voxy_bass.c"
+  ],
+  "rewrite_of": "AMP/50_VoxyBass.bin",
+  "params": [
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 45
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 60
+    }
+  ]
+}

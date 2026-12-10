@@ -1,0 +1,27 @@
+{
+  "name": "GatedBoost",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../gatedboost_fx1/gated_boost.c"
+  ],
+  "rewrite_of": "FX2_DRV/52_GatedBoost.bin",
+  "params": [
+    {
+      "name": "Boost",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Gate",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "Low Cut",
+      "max": 100,
+      "default": 30
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "name": "PreciseAttack",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../preciseattack_fx1/precise_attack.c"
+  ],
+  "rewrite_of": "FX2_DRV/54_PreciseAttack.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Attack",
+      "max": 5,
+      "default": 1
+    },
+    {
+      "name": "Gate",
+      "max": 100,
+      "default": 10
+    }
+  ]
+}

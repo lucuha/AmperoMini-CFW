@@ -1,0 +1,15 @@
+{
+  "name": "LofiEko",
+  "groups": ["DLY"],
+  "sources": ["lofi_eko.c"],
+  "rewrite_of": "DLY/13_LofiEko.bin",
+  "params": [
+    {"name": "Mix", "max": 100, "default": 33},
+    {"name": "Feedback", "max": 100, "default": 50},
+    {"name": "Time", "max": 3980, "default": 430},
+    {"name": "Bit", "max": 100, "default": 50},
+    {"name": "Krush", "max": 100, "default": 50},
+    {"name": "Sync", "max": 1, "default": 0},
+    {"name": "Trail", "max": 1, "default": 0}
+  ]
+}

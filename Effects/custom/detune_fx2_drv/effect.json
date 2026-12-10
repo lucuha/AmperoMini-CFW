@@ -1,0 +1,27 @@
+{
+  "name": "Detune",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../detune_fx1/detune.c"
+  ],
+  "rewrite_of": "FX2_DRV/41_Detune.bin",
+  "params": [
+    {
+      "name": "Range",
+      "max": 100,
+      "default": 75
+    },
+    {
+      "name": "Wet",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Dry",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "name": "BassEQ1",
+  "groups": [
+    "EQ"
+  ],
+  "sources": [
+    "eq.c"
+  ],
+  "rewrite_of": "EQ/02_BassEQ1.bin",
+  "params": [
+    {
+      "name": "33Hz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "150Hz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "600Hz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "2kHz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "8kHz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

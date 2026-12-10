@@ -1,0 +1,27 @@
+{
+  "name": "VoxyWah",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "voxywah.c"
+  ],
+  "rewrite_of": "FX1/10_VoxyWah.bin",
+  "params": [
+    {
+      "name": "Range",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Q",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "name": "CHR Filter EQ",
+  "groups": [
+    "EQ"
+  ],
+  "sources": [
+    "filter.c"
+  ],
+  "params": [
+    {
+      "name": "HP FREQ",
+      "max": 1000,
+      "default": 201
+    },
+    {
+      "name": "HP Q +50",
+      "max": 350,
+      "default": 21
+    },
+    {
+      "name": "HP SLOPE",
+      "max": 3,
+      "default": 0,
+      "labels": [
+        "Off",
+        "6 dB",
+        "12 dB",
+        "24 dB"
+      ]
+    },
+    {
+      "name": "LEVEL +48",
+      "max": 72,
+      "default": 48
+    },
+    {
+      "name": "LP FREQ",
+      "max": 1000,
+      "default": 868
+    },
+    {
+      "name": "LP Q +50",
+      "max": 350,
+      "default": 21
+    },
+    {
+      "name": "LP SLOPE",
+      "max": 3,
+      "default": 0,
+      "labels": [
+        "Off",
+        "6 dB",
+        "12 dB",
+        "24 dB"
+      ]
+    },
+    {
+      "name": "PEQ FREQ",
+      "max": 1000,
+      "default": 567
+    },
+    {
+      "name": "PEQ Q +10",
+      "max": 990,
+      "default": 90
+    },
+    {
+      "name": "GAIN +36",
+      "max": 72,
+      "default": 36
+    },
+    {
+      "name": "PEQ",
+      "max": 1,
+      "default": 1,
+      "labels": [
+        "Off",
+        "On"
+      ]
+    },
+    {
+      "name": "MIX",
+      "max": 100,
+      "default": 100
+    }
+  ]
+}

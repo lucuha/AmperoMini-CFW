@@ -1,0 +1,42 @@
+{
+  "name": "BasemanNorm",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/01_BasemanNorm.bin",
+  "params": [
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 28
+    },
+    {
+      "name": "Presence",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Output",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 35
+    },
+    {
+      "name": "Middle",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 60
+    }
+  ]
+}

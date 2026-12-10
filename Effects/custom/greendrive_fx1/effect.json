@@ -1,0 +1,27 @@
+{
+  "name": "GreenDrive",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "green_drive.c"
+  ],
+  "rewrite_of": "FX1/21_GreenDrive.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 80
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

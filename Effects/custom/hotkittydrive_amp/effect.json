@@ -1,0 +1,42 @@
+{
+  "name": "HotKittyDrive",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/20_HotKittyDrive.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Presence",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "Master",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "Edge",
+      "max": 100,
+      "default": 45
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 70
+    }
+  ]
+}

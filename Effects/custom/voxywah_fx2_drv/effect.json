@@ -1,0 +1,27 @@
+{
+  "name": "VoxyWah",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../voxywah_fx1/voxywah.c"
+  ],
+  "rewrite_of": "FX2_DRV/26_VoxyWah.bin",
+  "params": [
+    {
+      "name": "Range",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Q",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "name": "BassCrusher",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "bass_crusher.c"
+  ],
+  "rewrite_of": "FX1/32_BassCrusher.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Blend",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

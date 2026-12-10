@@ -1,0 +1,27 @@
+{
+  "name": "Pulser",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "../pulser_fx1/pulser.c"
+  ],
+  "rewrite_of": "FX3_MOD/09_Pulser.bin",
+  "params": [
+    {
+      "name": "Depth",
+      "max": 100,
+      "default": 65
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "Sync",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

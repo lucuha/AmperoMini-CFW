@@ -1,0 +1,42 @@
+{
+  "name": "MesseIVLead2",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/39_MesseIVLead2.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Presence",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Master",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Middle",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

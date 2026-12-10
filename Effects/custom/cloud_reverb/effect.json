@@ -1,0 +1,47 @@
+{
+  "name": "Church",
+  "groups": [
+    "REVB"
+  ],
+  "sources": [
+    "cloud_reverb.c"
+  ],
+  "rewrite_of": "REVB/10_Church.bin",
+  "params": [
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 25
+    },
+    {
+      "name": "Pre Delay",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "Decay",
+      "max": 100,
+      "default": 90
+    },
+    {
+      "name": "Low Damp",
+      "max": 100,
+      "default": 0
+    },
+    {
+      "name": "Hi Damp",
+      "max": 100,
+      "default": 0
+    },
+    {
+      "name": "Mod",
+      "max": 100,
+      "default": 100
+    },
+    {
+      "name": "Trail",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

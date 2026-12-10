@@ -1,0 +1,32 @@
+{
+  "name": "ClassicPS",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "classic_ps.c"
+  ],
+  "rewrite_of": "FX1/20_ClassicPS.bin",
+  "params": [
+    {
+      "name": "Range",
+      "max": 5,
+      "default": 2
+    },
+    {
+      "name": "Position",
+      "max": 100,
+      "default": 0
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 100
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 100
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "name": "CHR Bass Hold",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "bass_hold.c"
+  ],
+  "params": [
+    {
+      "name": "BASS",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "DRY",
+      "max": 100,
+      "default": 100
+    },
+    {
+      "name": "SPLIT",
+      "max": 24,
+      "default": 19,
+      "labels": [
+        "E2",
+        "F2",
+        "F#2",
+        "G2",
+        "G#2",
+        "A2",
+        "A#2",
+        "B2",
+        "C3",
+        "C#3",
+        "D3",
+        "D#3",
+        "E3",
+        "F3",
+        "F#3",
+        "G3",
+        "G#3",
+        "A3",
+        "A#3",
+        "B3",
+        "C4",
+        "C#4",
+        "D4",
+        "D#4",
+        "E4"
+      ]
+    },
+    {
+      "name": "HOLD",
+      "max": 1,
+      "default": 0,
+      "labels": [
+        "AUTO",
+        "LOCK"
+      ]
+    },
+    {
+      "name": "TONE",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "OCTAVE",
+      "max": 1,
+      "default": 1,
+      "labels": [
+        "-1",
+        "0"
+      ]
+    },
+    {
+      "name": "SENS +60",
+      "max": 42,
+      "default": 18
+    },
+    {
+      "name": "DETECT +20",
+      "max": 280,
+      "default": 40
+    },
+    {
+      "name": "FADE +10",
+      "max": 240,
+      "default": 25
+    },
+    {
+      "name": "CLEAR",
+      "max": 1,
+      "default": 0,
+      "labels": [
+        "--",
+        "CLEAR"
+      ]
+    },
+    {
+      "name": "MIX",
+      "max": 100,
+      "default": 100
+    },
+    {
+      "name": "LEVEL +60",
+      "max": 72,
+      "default": 60
+    }
+  ]
+}

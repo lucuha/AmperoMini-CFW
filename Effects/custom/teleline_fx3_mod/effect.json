@@ -1,0 +1,22 @@
+{
+  "name": "TeleLine",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "../teleline_fx1/tele_line.c"
+  ],
+  "rewrite_of": "FX3_MOD/23_TeleLine.bin",
+  "params": [
+    {
+      "name": "Noise",
+      "max": 100,
+      "default": 15
+    },
+    {
+      "name": "Shake",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

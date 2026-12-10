@@ -1,0 +1,67 @@
+{
+  "name": "2290Mod",
+  "groups": [
+    "DLY"
+  ],
+  "sources": [
+    "delay_2290_mod.c"
+  ],
+  "rewrite_of": "DLY/16_2290Mod.bin",
+  "params": [
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "Feedback",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "Time",
+      "max": 3980,
+      "default": 480
+    },
+    {
+      "name": "Mod Rate",
+      "max": 99,
+      "default": 9
+    },
+    {
+      "name": "Mod Depth",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Phase Reverse",
+      "max": 3,
+      "default": 2
+    },
+    {
+      "name": "Low Cut",
+      "max": 3,
+      "default": 0
+    },
+    {
+      "name": "High Cut",
+      "max": 3,
+      "default": 0
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Sync",
+      "max": 1,
+      "default": 0
+    },
+    {
+      "name": "Trail",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

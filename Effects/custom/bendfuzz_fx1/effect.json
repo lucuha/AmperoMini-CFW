@@ -1,0 +1,22 @@
+{
+  "name": "BendFuzz",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "fuzz.c"
+  ],
+  "rewrite_of": "FX1/27_BendFuzz.bin",
+  "params": [
+    {
+      "name": "Fuzz",
+      "max": 100,
+      "default": 80
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 40
+    }
+  ]
+}

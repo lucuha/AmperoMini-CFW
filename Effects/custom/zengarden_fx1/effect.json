@@ -1,0 +1,32 @@
+{
+  "name": "ZenGarden",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "zen_garden.c"
+  ],
+  "rewrite_of": "FX1/24_ZenGarden.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 25
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Voice",
+      "max": 100,
+      "default": 75
+    }
+  ]
+}

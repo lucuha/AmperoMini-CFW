@@ -1,0 +1,56 @@
+{
+  "name": "CHR Nimbus",
+  "groups": [
+    "REVB"
+  ],
+  "sources": [
+    "nimbus.c"
+  ],
+  "params": [
+    {
+      "name": "MIX",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "DECAY",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "TONE",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "ENSEMBLE",
+      "max": 2,
+      "default": 0,
+      "labels": [
+        "Off",
+        "MP",
+        "Forte"
+      ]
+    },
+    {
+      "name": "PRE DELAY",
+      "max": 200,
+      "default": 30
+    },
+    {
+      "name": "MOD",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "VOL +60",
+      "max": 72,
+      "default": 60
+    },
+    {
+      "name": "SHIMMER",
+      "max": 100,
+      "default": 70
+    }
+  ]
+}

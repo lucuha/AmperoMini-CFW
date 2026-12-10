@@ -1,0 +1,22 @@
+{
+  "name": "Comprosso",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "comprosso.c"
+  ],
+  "rewrite_of": "FX1/00_Comprosso.bin",
+  "params": [
+    {
+      "name": "Sustain",
+      "max": 100,
+      "default": 25
+    },
+    {
+      "name": "Output",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

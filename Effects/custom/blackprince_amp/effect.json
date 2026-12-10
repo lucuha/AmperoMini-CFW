@@ -1,0 +1,32 @@
+{
+  "name": "BlackPrince",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/09_BlackPrince.bin",
+  "params": [
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 45
+    },
+    {
+      "name": "Output",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

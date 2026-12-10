@@ -1,0 +1,52 @@
+{
+  "name": "CHR Cloud",
+  "groups": [
+    "REVB"
+  ],
+  "sources": [
+    "cloud.c"
+  ],
+  "params": [
+    {
+      "name": "MIX",
+      "max": 100,
+      "default": 40
+    },
+    {
+      "name": "DECAY +20",
+      "max": 580,
+      "default": 130
+    },
+    {
+      "name": "TONE",
+      "max": 100,
+      "default": 45
+    },
+    {
+      "name": "CLOUD",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "PRE MS",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "MOD",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "WIDTH",
+      "max": 100,
+      "default": 80
+    },
+    {
+      "name": "VOL +60",
+      "max": 72,
+      "default": 60
+    }
+  ]
+}
+

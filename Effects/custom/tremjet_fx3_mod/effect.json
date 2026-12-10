@@ -1,0 +1,47 @@
+{
+  "name": "TremJet",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "trem_jet.c"
+  ],
+  "rewrite_of": "FX3_MOD/08_TremJet.bin",
+  "params": [
+    {
+      "name": "Flg Depth",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Flg Rate",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "Feedback",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "Trm Depth",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "Trm Rate",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "Flg Sync",
+      "max": 1,
+      "default": 0
+    },
+    {
+      "name": "Trm Sync",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

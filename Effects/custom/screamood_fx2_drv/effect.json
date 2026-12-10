@@ -1,0 +1,37 @@
+{
+  "name": "Screamood",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../screamood_fx1/screamood.c"
+  ],
+  "rewrite_of": "FX2_DRV/02_Screamood.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 40
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 80
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Fat",
+      "max": 1,
+      "default": 0
+    },
+    {
+      "name": "Air",
+      "max": 1,
+      "default": 1
+    }
+  ]
+}

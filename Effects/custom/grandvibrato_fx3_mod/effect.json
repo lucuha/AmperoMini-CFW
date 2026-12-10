@@ -1,0 +1,32 @@
+{
+  "name": "GrandVibrato",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "../grandvibrato_fx1/grand_vibrato.c"
+  ],
+  "rewrite_of": "FX3_MOD/10_GrandVibrato.bin",
+  "params": [
+    {
+      "name": "Depth",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 80
+    },
+    {
+      "name": "Sync",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

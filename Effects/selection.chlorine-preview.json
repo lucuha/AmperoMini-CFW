@@ -1,0 +1,40 @@
+{
+  "NR": [
+    "custom:chr_gate"
+  ],
+  "EQ": [
+    "custom:chr_filter_eq"
+  ],
+  "FX3_MOD": [
+    "custom:chr_tremolo",
+    "custom:chr_phaser",
+    "custom:chr_autowah",
+    "custom:chr_chorus",
+    null,
+    "custom:chr_overdrive",
+    "custom:chr_distortion",
+    "custom:chr_fuzz",
+    null,
+    "custom:chr_pitch_shift",
+    "custom:chr_bass_hold",
+    null,
+    null,
+    "custom:chr_denoise",
+    "custom:chr_noise_red",
+    null
+  ],
+  "DLY": [
+    "custom:chr_delay",
+    "custom:chr_spectral"
+  ],
+  "REVB": [
+    "custom:chr_reverb",
+    "custom:chr_cloud",
+    "custom:chr_cloud_lite",
+    "custom:chr_nimbus",
+    "custom:chr_shimmer",
+    null,
+    null,
+    "custom:chr_aether"
+  ]
+}

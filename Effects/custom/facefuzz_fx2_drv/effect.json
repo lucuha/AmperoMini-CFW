@@ -1,0 +1,22 @@
+{
+  "name": "FaceFuzz",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../facefuzz_fx1/fuzz.c"
+  ],
+  "rewrite_of": "FX2_DRV/05_FaceFuzz.bin",
+  "params": [
+    {
+      "name": "Fuzz",
+      "max": 100,
+      "default": 80
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 40
+    }
+  ]
+}

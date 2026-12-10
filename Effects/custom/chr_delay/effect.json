@@ -1,0 +1,50 @@
+{
+  "name": "CHR Delay",
+  "groups": [
+    "DLY"
+  ],
+  "sources": [
+    "delay.c"
+  ],
+  "params": [
+    {
+      "name": "BPM +40",
+      "max": 560,
+      "default": 80
+    },
+    {
+      "name": "E LEVEL",
+      "max": 100,
+      "default": 35
+    },
+    {
+      "name": "FEEDBACK",
+      "max": 99,
+      "default": 30
+    },
+    {
+      "name": "TONE",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "TRAIL",
+      "max": 1,
+      "default": 1,
+      "labels": [
+        "Off",
+        "On"
+      ]
+    },
+    {
+      "name": "MIX",
+      "max": 100,
+      "default": 100
+    },
+    {
+      "name": "VOL +60",
+      "max": 72,
+      "default": 60
+    }
+  ]
+}

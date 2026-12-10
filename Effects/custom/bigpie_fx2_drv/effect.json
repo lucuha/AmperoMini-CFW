@@ -1,0 +1,27 @@
+{
+  "name": "BigPie",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../bigpie_fx1/big_pie.c"
+  ],
+  "rewrite_of": "FX2_DRV/04_BigPie.bin",
+  "params": [
+    {
+      "name": "Sustain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 40
+    }
+  ]
+}

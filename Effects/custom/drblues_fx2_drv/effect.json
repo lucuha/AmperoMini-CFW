@@ -1,0 +1,27 @@
+{
+  "name": "DrBlues",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../drblues_fx1/dr_blues.c"
+  ],
+  "rewrite_of": "FX2_DRV/15_DrBlues.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 40
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

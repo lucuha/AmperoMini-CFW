@@ -1,0 +1,37 @@
+{
+  "name": "Revolver",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../revolver_fx1/revolver.c"
+  ],
+  "rewrite_of": "FX2_DRV/48_Revolver.bin",
+  "params": [
+    {
+      "name": "Depth",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 80
+    },
+    {
+      "name": "Mode",
+      "max": 1,
+      "default": 0
+    },
+    {
+      "name": "Sync",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

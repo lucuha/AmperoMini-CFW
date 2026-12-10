@@ -1,0 +1,22 @@
+{
+  "name": "Comprosso",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../comprosso_fx1/comprosso.c"
+  ],
+  "rewrite_of": "FX2_DRV/16_Comprosso.bin",
+  "params": [
+    {
+      "name": "Sustain",
+      "max": 100,
+      "default": 25
+    },
+    {
+      "name": "Output",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

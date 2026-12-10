@@ -1,0 +1,87 @@
+{
+  "name": "ParaEQ",
+  "groups": [
+    "EQ"
+  ],
+  "rewrite_of": "EQ/04_ParaEQ.bin",
+  "sources": [
+    "para_eq.c"
+  ],
+  "params": [
+    {
+      "name": "Band 1",
+      "max": 35,
+      "default": 15
+    },
+    {
+      "name": "Q 1",
+      "max": 99,
+      "default": 9
+    },
+    {
+      "name": "Gain 1",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "Band 2",
+      "max": 90,
+      "default": 30
+    },
+    {
+      "name": "Q 2",
+      "max": 99,
+      "default": 9
+    },
+    {
+      "name": "Gain 2",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "Band 3",
+      "max": 90,
+      "default": 10
+    },
+    {
+      "name": "Q 3",
+      "max": 99,
+      "default": 9
+    },
+    {
+      "name": "Gain 3",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "Band 4",
+      "max": 110,
+      "default": 31
+    },
+    {
+      "name": "Q 4",
+      "max": 99,
+      "default": 9
+    },
+    {
+      "name": "Gain 4",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "Lo Shelf",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "Hi Shelf",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

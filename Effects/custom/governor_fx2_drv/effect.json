@@ -1,0 +1,37 @@
+{
+  "name": "Governor",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../governor_fx1/governor.c"
+  ],
+  "rewrite_of": "FX2_DRV/09_Governor.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Middle",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "name": "Squeezer",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "squeezer.c"
+  ],
+  "rewrite_of": "FX1/01_Squeezer.bin",
+  "params": [
+    {
+      "name": "Threshold",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Ratio",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Output",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Attack",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Release",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Blend",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

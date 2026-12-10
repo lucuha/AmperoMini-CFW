@@ -1,0 +1,32 @@
+{
+  "name": "ChoruiumB",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "choruium_b.c"
+  ],
+  "rewrite_of": "FX1/40_ChoruiumB.bin",
+  "params": [
+    {
+      "name": "Depth",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "E.Level",
+      "max": 100,
+      "default": 80
+    },
+    {
+      "name": "Sync",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

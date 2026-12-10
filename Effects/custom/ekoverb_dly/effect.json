@@ -1,0 +1,52 @@
+{
+  "name": "Ekoverb",
+  "groups": [
+    "DLY"
+  ],
+  "sources": [
+    "ekoverb.c"
+  ],
+  "rewrite_of": "DLY/15_Ekoverb.bin",
+  "params": [
+    {
+      "name": "Dly Mix",
+      "max": 100,
+      "default": 35
+    },
+    {
+      "name": "Feedback",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Time",
+      "max": 3980,
+      "default": 430
+    },
+    {
+      "name": "Rvb Mix",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "Hi Cut",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Decay",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "Sync",
+      "max": 1,
+      "default": 0
+    },
+    {
+      "name": "Trail",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

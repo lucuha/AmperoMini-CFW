@@ -1,0 +1,27 @@
+{
+  "name": "BassPress",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "basspress.c"
+  ],
+  "rewrite_of": "FX1/12_BassPress.bin",
+  "params": [
+    {
+      "name": "Range",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Q",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

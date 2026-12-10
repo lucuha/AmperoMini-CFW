@@ -1,0 +1,418 @@
+{
+ "AMP/04_JazzClean.bin": {
+  "name": "JazzClean",
+  "sha256": "9397f6881f2b903c6bee7b1c746edef2d7dcc02f1ac94981f5149f943418fed1",
+  "estimated_saving": 0.659,
+  "patches": [
+   ["0x30BA8", "d2f"],
+   ["0x30C0C", "dadd"],
+   ["0x30D5C", "ddiv"],
+   ["0x3100C", "dmul"],
+   ["0x31208", "dsub@"],
+   ["0x313DC", "f2d"]
+  ]
+ },
+ "AMP/48_AmpageClassic.bin": {
+  "name": "AmpageClassic",
+  "sha256": "d4634942792400652a1b1269301a9a132089e4aa45fb2834da8632615f1c3546",
+  "estimated_saving": 0.0,
+  "patches": [
+   ["0x323F8", "d2f"],
+   ["0x3245C", "dadd"],
+   ["0x325AC", "dmul"],
+   ["0x327A8", "drsub@"],
+   ["0x327C0", "dsub@"],
+   ["0x32994", "f2d"]
+  ]
+ },
+ "DLY/04_MagEko.bin": {
+  "name": "MagEko",
+  "sha256": "2b743b854fb1e63f056075fb54e171a95e25c2605754c2061e2bc4b1f8101cd2",
+  "estimated_saving": 0.138,
+  "patches": [
+   ["0x46208", "d2f"],
+   ["0x4626C", "dmul"],
+   ["0x46468", "f2d"]
+  ]
+ },
+ "DLY/08_MultiEko.bin": {
+  "name": "MultiEko",
+  "sha256": "d375cde52578a64a120ca265f85eefe5fc310011696d867d75dc2b0e07714a96",
+  "estimated_saving": 0.09,
+  "patches": [
+   ["0x468A8", "d2f"],
+   ["0x46A5C", "dmul"],
+   ["0x46C58", "dsub"],
+   ["0x46E2C", "f2d"]
+  ]
+ },
+ "EQ/06_VEQ.bin": {
+  "name": "VEQ",
+  "sha256": "ab8495395a9cb663ea8c7f2dffdd7b3ba753e47903f790a748158740f2f417f9",
+  "estimated_saving": 0.0,
+  "patches": [
+   ["0x3D0EC", "d2f"],
+   ["0x3D2A0", "dmul"],
+   ["0x3D49C", "drsub"],
+   ["0x3D688", "f2d"]
+  ]
+ },
+ "FX1/01_Squeezer.bin": {
+  "name": "Squeezer",
+  "sha256": "9b044169a9f67a0ee7435ea5a535b2386a97c0fb0657e698f70a6e2ddaea0b1e",
+  "estimated_saving": 0.0,
+  "patches": [
+   ["0x249CC", "d2f"],
+   ["0x24A30", "dadd"],
+   ["0x24B80", "dmul"],
+   ["0x24F50", "f2d"]
+  ]
+ },
+ "FX1/08_Toucher.bin": {
+  "name": "Toucher",
+  "sha256": "5a2ff86d6eac8e2f79788f7f78e96d2f5b6f02c10f116b3db68441a8f80c6cc6",
+  "estimated_saving": 0.475,
+  "patches": [
+   ["0x2433C", "d2f"],
+   ["0x243A0", "dadd"],
+   ["0x244F0", "dmul"],
+   ["0x246EC", "dsub@"],
+   ["0x248C0", "f2d"]
+  ]
+ },
+ "FX1/09_Crier.bin": {
+  "name": "Crier",
+  "sha256": "22162570b2a41b7bf0aec78f0a21a57f1b9f49a6b9538521af6c826aa83fa96a",
+  "estimated_saving": 0.0,
+  "patches": [
+   ["0x24204", "d2f"],
+   ["0x24268", "ddiv"],
+   ["0x24518", "dmul"],
+   ["0x24714", "f2d"]
+  ]
+ },
+ "FX1/10_VoxyWah.bin": {
+  "name": "VoxyWah",
+  "sha256": "38f2d6cac2ad7fbe45cecd8c7dbb2bb6455e93780ed65029218453e1d1e47e29",
+  "estimated_saving": 0.127,
+  "patches": [
+   ["0x24380", "d2f"],
+   ["0x24534", "dmul"],
+   ["0x24730", "dsub"],
+   ["0x24904", "f2d"]
+  ]
+ },
+ "FX1/11_CryWah.bin": {
+  "name": "CryWah",
+  "sha256": "645ba47a95c465fbaf4a4ebf2afb2aca7792f6399d1ae622cbbe228b5a3e8153",
+  "estimated_saving": 0.129,
+  "patches": [
+   ["0x24330", "d2f"],
+   ["0x244E4", "dmul"],
+   ["0x246E0", "dsub"],
+   ["0x248B4", "f2d"]
+  ]
+ },
+ "FX1/12_BassPress.bin": {
+  "name": "BassPress",
+  "sha256": "59daf39a843bea1c559c6c29d36b6b909379a949aac711e7e8c4893044828118",
+  "estimated_saving": 0.129,
+  "patches": [
+   ["0x24338", "d2f"],
+   ["0x244EC", "dmul"],
+   ["0x246E8", "dsub"],
+   ["0x248BC", "f2d"]
+  ]
+ },
+ "FX1/20_ClassicPS.bin": {
+  "name": "ClassicPS",
+  "sha256": "e3ea91848fec9a525914181e2769bb4ebcc9c880c19c8d5de4125b764290d69a",
+  "estimated_saving": 0.003,
+  "patches": [
+   ["0x2577C", "d2f"],
+   ["0x257F8", "ddiv"],
+   ["0x25AA8", "cdcmple"],
+   ["0x25B20", "dmul"],
+   ["0x25D1C", "cdrcmple"],
+   ["0x25D88", "f2d"]
+  ]
+ },
+ "FX1/38_GrandChoruium.bin": {
+  "name": "GrandChoruium",
+  "sha256": "23916a6da7d695b49d866c60f62cdb3c608b84e5ca54a307651bade819ba48d3",
+  "estimated_saving": 0.424,
+  "patches": [
+   ["0x24910", "d2f"],
+   ["0x24974", "dadd"],
+   ["0x24AC4", "dmul"],
+   ["0x24E94", "f2d"]
+  ]
+ },
+ "FX1/41_Detune.bin": {
+  "name": "Detune",
+  "sha256": "06f72ab6f29712b6c7f7302a922aa1d6154c4ad05a0065b6648c23963fcfaa59",
+  "estimated_saving": 0.544,
+  "patches": [
+   ["0x250E8", "d2f"],
+   ["0x2514C", "dadd"],
+   ["0x252C4", "ddiv"],
+   ["0x25574", "i2d"],
+   ["0x2561C", "dmul"],
+   ["0x25818", "cdrcmple"],
+   ["0x25884", "drsub@"],
+   ["0x2589C", "dsqrt"],
+   ["0x25A34", "dsub@"],
+   ["0x25C08", "f2d"]
+  ]
+ },
+ "FX1/45_GrandVibrato.bin": {
+  "name": "GrandVibrato",
+  "sha256": "156fce2e0931096fb2e024f59a09baa53dc2ad528847af1c9f3700eb5ec2b03b",
+  "estimated_saving": 0.229,
+  "patches": [
+   ["0x2473C", "d2f"],
+   ["0x247A0", "dadd"],
+   ["0x248F0", "dmul"],
+   ["0x24CC0", "f2d"]
+  ]
+ },
+ "FX1/54_PreciseAttack.bin": {
+  "name": "PreciseAttack",
+  "sha256": "21459f919dce371115d08d755ce1a661e0da4e80a80f3051b07d4c010202a6d5",
+  "estimated_saving": 0.0,
+  "patches": [
+   ["0x26634", "d2f"],
+   ["0x26698", "dadd"],
+   ["0x26810", "ddiv"],
+   ["0x26AC0", "i2d"],
+   ["0x26B68", "dmul"],
+   ["0x26D64", "cdrcmple"],
+   ["0x26DD0", "drsub@"],
+   ["0x26DE8", "dsqrt"],
+   ["0x26F80", "dsub@"],
+   ["0x27154", "f2d"]
+  ]
+ },
+ "FX2_DRV/17_Squeezer.bin": {
+  "name": "Squeezer",
+  "sha256": "2ec8e3ab2a7be6b59fba1534f37936ea40a2ea2d05a5d6ce6401b197c547ba7c",
+  "estimated_saving": 0.0,
+  "patches": [
+   ["0x2ADCC", "d2f"],
+   ["0x2AE30", "dadd"],
+   ["0x2AF80", "dmul"],
+   ["0x2B350", "f2d"]
+  ]
+ },
+ "FX2_DRV/24_Toucher.bin": {
+  "name": "Toucher",
+  "sha256": "2c8e06e98ad3a3fdc8084894ba6efd3321da0368e67eb5edce8e9df24360a230",
+  "estimated_saving": 0.475,
+  "patches": [
+   ["0x2A73C", "d2f"],
+   ["0x2A7A0", "dadd"],
+   ["0x2A8F0", "dmul"],
+   ["0x2AAEC", "dsub@"],
+   ["0x2ACC0", "f2d"]
+  ]
+ },
+ "FX2_DRV/25_Crier.bin": {
+  "name": "Crier",
+  "sha256": "c089607cf479a30ce6cb99013dc15ea803ddb8843b7774f2788f9730f3fe0583",
+  "estimated_saving": 0.0,
+  "patches": [
+   ["0x2A604", "d2f"],
+   ["0x2A668", "ddiv"],
+   ["0x2A918", "dmul"],
+   ["0x2AB14", "f2d"]
+  ]
+ },
+ "FX2_DRV/26_VoxyWah.bin": {
+  "name": "VoxyWah",
+  "sha256": "6324f9f2d18bcd19b3d11feb7844fd19d073ebf82065d8a67167ae4c9b134208",
+  "estimated_saving": 0.127,
+  "patches": [
+   ["0x2A780", "d2f"],
+   ["0x2A934", "dmul"],
+   ["0x2AB30", "dsub"],
+   ["0x2AD04", "f2d"]
+  ]
+ },
+ "FX2_DRV/27_CryWah.bin": {
+  "name": "CryWah",
+  "sha256": "3331089e54fcb96b9fcad4cb9eef91f01cd874cf4c672d1f1faeea16aa35adfb",
+  "estimated_saving": 0.129,
+  "patches": [
+   ["0x2A730", "d2f"],
+   ["0x2A8E4", "dmul"],
+   ["0x2AAE0", "dsub"],
+   ["0x2ACB4", "f2d"]
+  ]
+ },
+ "FX2_DRV/28_BassPress.bin": {
+  "name": "BassPress",
+  "sha256": "db09e10aa65a5f0f8f7c37490f84c1776d02418f84839a40d2786b298281f20e",
+  "estimated_saving": 0.129,
+  "patches": [
+   ["0x2A738", "d2f"],
+   ["0x2A8EC", "dmul"],
+   ["0x2AAE8", "dsub"],
+   ["0x2ACBC", "f2d"]
+  ]
+ },
+ "FX2_DRV/36_ClassicPS.bin": {
+  "name": "ClassicPS",
+  "sha256": "9365f36fe4498fdca9ce8c5b27065f71d0d225273a3b964b50e936abcad0d540",
+  "estimated_saving": 0.003,
+  "patches": [
+   ["0x2BB7C", "d2f"],
+   ["0x2BBF8", "ddiv"],
+   ["0x2BEA8", "cdcmple"],
+   ["0x2BF20", "dmul"],
+   ["0x2C11C", "cdrcmple"],
+   ["0x2C188", "f2d"]
+  ]
+ },
+ "FX2_DRV/38_GrandChoruium.bin": {
+  "name": "GrandChoruium",
+  "sha256": "541579adaf8fc61cf0df6a659b72a5aa11e8f31d1346a2b828e01d64c22f5a05",
+  "estimated_saving": 0.424,
+  "patches": [
+   ["0x2AD10", "d2f"],
+   ["0x2AD74", "dadd"],
+   ["0x2AEC4", "dmul"],
+   ["0x2B294", "f2d"]
+  ]
+ },
+ "FX2_DRV/41_Detune.bin": {
+  "name": "Detune",
+  "sha256": "9512d025a0ad854bd74f4c13a45f00836014389571dc28a5340272fc73ae9f24",
+  "estimated_saving": 0.544,
+  "patches": [
+   ["0x2B4E8", "d2f"],
+   ["0x2B54C", "dadd"],
+   ["0x2B6C4", "ddiv"],
+   ["0x2B974", "i2d"],
+   ["0x2BA1C", "dmul"],
+   ["0x2BC18", "cdrcmple"],
+   ["0x2BC84", "drsub@"],
+   ["0x2BC9C", "dsqrt"],
+   ["0x2BE34", "dsub@"],
+   ["0x2C008", "f2d"]
+  ]
+ },
+ "FX2_DRV/45_GrandVibrato.bin": {
+  "name": "GrandVibrato",
+  "sha256": "698604c1f1ca843c990cbe5e5480c3993b81c7b0587a70c7ae5c9af11038081b",
+  "estimated_saving": 0.229,
+  "patches": [
+   ["0x2AB3C", "d2f"],
+   ["0x2ABA0", "dadd"],
+   ["0x2ACF0", "dmul"],
+   ["0x2B0C0", "f2d"]
+  ]
+ },
+ "FX2_DRV/54_PreciseAttack.bin": {
+  "name": "PreciseAttack",
+  "sha256": "55e8798a5391316662827f1fe9d31ba1a33a0f2c8e3caddca4e4590e8779c65c",
+  "estimated_saving": 0.0,
+  "patches": [
+   ["0x2CA34", "d2f"],
+   ["0x2CA98", "dadd"],
+   ["0x2CC10", "ddiv"],
+   ["0x2CEC0", "i2d"],
+   ["0x2CF68", "dmul"],
+   ["0x2D164", "cdrcmple"],
+   ["0x2D1D0", "drsub@"],
+   ["0x2D1E8", "dsqrt"],
+   ["0x2D380", "dsub@"],
+   ["0x2D554", "f2d"]
+  ]
+ },
+ "FX3_MOD/01_GrandChoruium.bin": {
+  "name": "GrandChoruium",
+  "sha256": "0574c293e04cfa3e60b9fff803fbe74114428d9139f43370a5875cce498f5c75",
+  "estimated_saving": 0.424,
+  "patches": [
+   ["0x41510", "d2f"],
+   ["0x41574", "dadd"],
+   ["0x416C4", "dmul"],
+   ["0x41A94", "f2d"]
+  ]
+ },
+ "FX3_MOD/04_Detune.bin": {
+  "name": "Detune",
+  "sha256": "f5bb5deeb3d3bf4e5d7a32c3918286f9fc7624d314e181772199464eb047e71c",
+  "estimated_saving": 0.544,
+  "patches": [
+   ["0x41CE8", "d2f"],
+   ["0x41D4C", "dadd"],
+   ["0x41EC4", "ddiv"],
+   ["0x42174", "i2d"],
+   ["0x4221C", "dmul"],
+   ["0x42418", "cdrcmple"],
+   ["0x42484", "drsub@"],
+   ["0x4249C", "dsqrt"],
+   ["0x42634", "dsub@"],
+   ["0x42808", "f2d"]
+  ]
+ },
+ "FX3_MOD/08_TremJet.bin": {
+  "name": "TremJet",
+  "sha256": "24593a1a2c7b6a9f964f7a4a7e906776fe0a15cf04c4d1a57f9ddbc4a0275c3e",
+  "estimated_saving": 0.31,
+  "patches": [
+   ["0x40FA8", "d2f"],
+   ["0x4100C", "dadd"],
+   ["0x4115C", "dmul"],
+   ["0x4152C", "f2d"]
+  ]
+ },
+ "FX3_MOD/10_GrandVibrato.bin": {
+  "name": "GrandVibrato",
+  "sha256": "cbe98d2650282a058f40db8481a5c91cc7868b59ebe881206a675379aab3fc81",
+  "estimated_saving": 0.229,
+  "patches": [
+   ["0x4133C", "d2f"],
+   ["0x413A0", "dadd"],
+   ["0x414F0", "dmul"],
+   ["0x418C0", "f2d"]
+  ]
+ },
+ "FX3_MOD/19_Toucher.bin": {
+  "name": "Toucher",
+  "sha256": "dc5b18f7087632afcb37c43dbf9154118a408cca0356811aa80f4533bade43f5",
+  "estimated_saving": 0.475,
+  "patches": [
+   ["0x40F3C", "d2f"],
+   ["0x40FA0", "dadd"],
+   ["0x410F0", "dmul"],
+   ["0x412EC", "dsub@"],
+   ["0x414C0", "f2d"]
+  ]
+ },
+ "FX3_MOD/20_Crier.bin": {
+  "name": "Crier",
+  "sha256": "16e6bfbd07265be887c828a8ffaa39b026dc57b492ed9b6e0ad51d615d14f84f",
+  "estimated_saving": 0.0,
+  "patches": [
+   ["0x40E04", "d2f"],
+   ["0x40E68", "ddiv"],
+   ["0x41118", "dmul"],
+   ["0x41314", "f2d"]
+  ]
+ },
+ "FX3_MOD/29_ClassicPS.bin": {
+  "name": "ClassicPS",
+  "sha256": "738a64ef1767206fe5cba26d5de23a35fb9693241851389780d0370fa61f1777",
+  "estimated_saving": 0.003,
+  "patches": [
+   ["0x4237C", "d2f"],
+   ["0x423F8", "ddiv"],
+   ["0x426A8", "cdcmple"],
+   ["0x42720", "dmul"],
+   ["0x4291C", "cdrcmple"],
+   ["0x42988", "f2d"]
+  ]
+ }
+}

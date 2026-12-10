@@ -1,0 +1,1012 @@
+{
+ "NR": [
+  {
+   "name": "SmartGate",
+   "file": "NR/00_SmartGate.bin"
+  },
+  {
+   "name": "FastGate",
+   "file": "NR/01_FastGate.bin"
+  }
+ ],
+ "FX1": [
+  {
+   "name": "Comprosso",
+   "file": "FX1/00_Comprosso.bin"
+  },
+  {
+   "name": "Squeezer",
+   "file": "FX1/01_Squeezer.bin"
+  },
+  {
+   "name": "AffinityBoost",
+   "file": "FX1/02_AffinityBoost.bin"
+  },
+  {
+   "name": "FETBooster",
+   "file": "FX1/03_FETBooster.bin"
+  },
+  {
+   "name": "Enhancer",
+   "file": "FX1/04_Enhancer.bin"
+  },
+  {
+   "name": "SmartGate",
+   "file": "FX1/05_SmartGate.bin"
+  },
+  {
+   "name": "FastGate",
+   "file": "FX1/06_FastGate.bin"
+  },
+  {
+   "name": "AcSim",
+   "file": "FX1/07_AcSim.bin"
+  },
+  {
+   "name": "Toucher",
+   "file": "FX1/08_Toucher.bin"
+  },
+  {
+   "name": "Crier",
+   "file": "FX1/09_Crier.bin"
+  },
+  {
+   "name": "VoxyWah",
+   "file": "FX1/10_VoxyWah.bin"
+  },
+  {
+   "name": "CryWah",
+   "file": "FX1/11_CryWah.bin"
+  },
+  {
+   "name": "BassPress",
+   "file": "FX1/12_BassPress.bin"
+  },
+  {
+   "name": "CleanOcta",
+   "file": "FX1/13_CleanOcta.bin"
+  },
+  {
+   "name": "Harmony",
+   "file": "FX1/14_Harmony.bin"
+  },
+  {
+   "name": "TeleLine",
+   "file": "FX1/15_TeleLine.bin"
+  },
+  {
+   "name": "Satisfaction",
+   "file": "FX1/16_Satisfaction.bin"
+  },
+  {
+   "name": "PathFilter",
+   "file": "FX1/17_PathFilter.bin"
+  },
+  {
+   "name": "BitKrusher",
+   "file": "FX1/18_BitKrusher.bin"
+  },
+  {
+   "name": "RingMod",
+   "file": "FX1/19_RingMod.bin"
+  },
+  {
+   "name": "ClassicPS",
+   "file": "FX1/20_ClassicPS.bin"
+  },
+  {
+   "name": "GreenDrive",
+   "file": "FX1/21_GreenDrive.bin"
+  },
+  {
+   "name": "SuperDrive",
+   "file": "FX1/22_SuperDrive.bin"
+  },
+  {
+   "name": "Screamood",
+   "file": "FX1/23_Screamood.bin"
+  },
+  {
+   "name": "ZenGarden",
+   "file": "FX1/24_ZenGarden.bin"
+  },
+  {
+   "name": "BigPie",
+   "file": "FX1/25_BigPie.bin"
+  },
+  {
+   "name": "FaceFuzz",
+   "file": "FX1/26_FaceFuzz.bin"
+  },
+  {
+   "name": "BendFuzz",
+   "file": "FX1/27_BendFuzz.bin"
+  },
+  {
+   "name": "BlackTail",
+   "file": "FX1/28_BlackTail.bin"
+  },
+  {
+   "name": "SmoothDist",
+   "file": "FX1/29_SmoothDist.bin"
+  },
+  {
+   "name": "Governor",
+   "file": "FX1/30_Governor.bin"
+  },
+  {
+   "name": "Crunchist",
+   "file": "FX1/31_Crunchist.bin"
+  },
+  {
+   "name": "BassCrusher",
+   "file": "FX1/32_BassCrusher.bin"
+  },
+  {
+   "name": "SolidSteel",
+   "file": "FX1/33_SolidSteel.bin"
+  },
+  {
+   "name": "MagicT",
+   "file": "FX1/34_MagicT.bin"
+  },
+  {
+   "name": "BluesButter",
+   "file": "FX1/35_BluesButter.bin"
+  },
+  {
+   "name": "DrBlues",
+   "file": "FX1/36_DrBlues.bin"
+  },
+  {
+   "name": "AozoraChorus",
+   "file": "FX1/37_AozoraChorus.bin"
+  },
+  {
+   "name": "GrandChoruium",
+   "file": "FX1/38_GrandChoruium.bin"
+  },
+  {
+   "name": "LiquidC",
+   "file": "FX1/39_LiquidC.bin"
+  },
+  {
+   "name": "ChoruiumB",
+   "file": "FX1/40_ChoruiumB.bin"
+  },
+  {
+   "name": "Detune",
+   "file": "FX1/41_Detune.bin"
+  },
+  {
+   "name": "Jetter",
+   "file": "FX1/42_Jetter.bin"
+  },
+  {
+   "name": "JetterB",
+   "file": "FX1/43_JetterB.bin"
+  },
+  {
+   "name": "Pulser",
+   "file": "FX1/44_Pulser.bin"
+  },
+  {
+   "name": "GrandVibrato",
+   "file": "FX1/45_GrandVibrato.bin"
+  },
+  {
+   "name": "Phaser90",
+   "file": "FX1/46_Phaser90.bin"
+  },
+  {
+   "name": "GreenPhaser",
+   "file": "FX1/47_GreenPhaser.bin"
+  },
+  {
+   "name": "Revolver",
+   "file": "FX1/48_Revolver.bin"
+  },
+  {
+   "name": "Helicopter",
+   "file": "FX1/49_Helicopter.bin"
+  },
+  {
+   "name": "CustomTrem",
+   "file": "FX1/50_CustomTrem.bin"
+  },
+  {
+   "name": "Sweller",
+   "file": "FX1/51_Sweller.bin"
+  },
+  {
+   "name": "GatedBoost",
+   "file": "FX1/52_GatedBoost.bin"
+  },
+  {
+   "name": "PitchShift",
+   "file": "FX1/53_PitchShift.bin"
+  },
+  {
+   "name": "PreciseAttack",
+   "file": "FX1/54_PreciseAttack.bin"
+  },
+  {
+   "name": "SoundClone_FX1",
+   "file": "FX1/55_SoundClone_FX1.bin"
+  },
+  {
+   "name": "SoundClone_FX1",
+   "file": "FX1/56_SoundClone_FX1.bin"
+  },
+  {
+   "name": "SoundClone_FX1",
+   "file": "FX1/57_SoundClone_FX1.bin"
+  },
+  {
+   "name": "SoundClone_FX1",
+   "file": "FX1/58_SoundClone_FX1.bin"
+  },
+  {
+   "name": "SoundClone_FX1",
+   "file": "FX1/59_SoundClone_FX1.bin"
+  }
+ ],
+ "FX2_DRV": [
+  {
+   "name": "GreenDrive",
+   "file": "FX2_DRV/00_GreenDrive.bin"
+  },
+  {
+   "name": "SuperDrive",
+   "file": "FX2_DRV/01_SuperDrive.bin"
+  },
+  {
+   "name": "Screamood",
+   "file": "FX2_DRV/02_Screamood.bin"
+  },
+  {
+   "name": "ZenGarden",
+   "file": "FX2_DRV/03_ZenGarden.bin"
+  },
+  {
+   "name": "BigPie",
+   "file": "FX2_DRV/04_BigPie.bin"
+  },
+  {
+   "name": "FaceFuzz",
+   "file": "FX2_DRV/05_FaceFuzz.bin"
+  },
+  {
+   "name": "BendFuzz",
+   "file": "FX2_DRV/06_BendFuzz.bin"
+  },
+  {
+   "name": "BlackTail",
+   "file": "FX2_DRV/07_BlackTail.bin"
+  },
+  {
+   "name": "SmoothDist",
+   "file": "FX2_DRV/08_SmoothDist.bin"
+  },
+  {
+   "name": "Governor",
+   "file": "FX2_DRV/09_Governor.bin"
+  },
+  {
+   "name": "Crunchist",
+   "file": "FX2_DRV/10_Crunchist.bin"
+  },
+  {
+   "name": "BassCrusher",
+   "file": "FX2_DRV/11_BassCrusher.bin"
+  },
+  {
+   "name": "SolidSteel",
+   "file": "FX2_DRV/12_SolidSteel.bin"
+  },
+  {
+   "name": "MagicT",
+   "file": "FX2_DRV/13_MagicT.bin"
+  },
+  {
+   "name": "BluesButter",
+   "file": "FX2_DRV/14_BluesButter.bin"
+  },
+  {
+   "name": "DrBlues",
+   "file": "FX2_DRV/15_DrBlues.bin"
+  },
+  {
+   "name": "Comprosso",
+   "file": "FX2_DRV/16_Comprosso.bin"
+  },
+  {
+   "name": "Squeezer",
+   "file": "FX2_DRV/17_Squeezer.bin"
+  },
+  {
+   "name": "AffinityBoost",
+   "file": "FX2_DRV/18_AffinityBoost.bin"
+  },
+  {
+   "name": "FETBooster",
+   "file": "FX2_DRV/19_FETBooster.bin"
+  },
+  {
+   "name": "Enhancer",
+   "file": "FX2_DRV/20_Enhancer.bin"
+  },
+  {
+   "name": "SmartGate",
+   "file": "FX2_DRV/21_SmartGate.bin"
+  },
+  {
+   "name": "FastGate",
+   "file": "FX2_DRV/22_FastGate.bin"
+  },
+  {
+   "name": "AcSim",
+   "file": "FX2_DRV/23_AcSim.bin"
+  },
+  {
+   "name": "Toucher",
+   "file": "FX2_DRV/24_Toucher.bin"
+  },
+  {
+   "name": "Crier",
+   "file": "FX2_DRV/25_Crier.bin"
+  },
+  {
+   "name": "VoxyWah",
+   "file": "FX2_DRV/26_VoxyWah.bin"
+  },
+  {
+   "name": "CryWah",
+   "file": "FX2_DRV/27_CryWah.bin"
+  },
+  {
+   "name": "BassPress",
+   "file": "FX2_DRV/28_BassPress.bin"
+  },
+  {
+   "name": "CleanOcta",
+   "file": "FX2_DRV/29_CleanOcta.bin"
+  },
+  {
+   "name": "Harmony",
+   "file": "FX2_DRV/30_Harmony.bin"
+  },
+  {
+   "name": "TeleLine",
+   "file": "FX2_DRV/31_TeleLine.bin"
+  },
+  {
+   "name": "Satisfaction",
+   "file": "FX2_DRV/32_Satisfaction.bin"
+  },
+  {
+   "name": "PathFilter",
+   "file": "FX2_DRV/33_PathFilter.bin"
+  },
+  {
+   "name": "BitKrusher",
+   "file": "FX2_DRV/34_BitKrusher.bin"
+  },
+  {
+   "name": "RingMod",
+   "file": "FX2_DRV/35_RingMod.bin"
+  },
+  {
+   "name": "ClassicPS",
+   "file": "FX2_DRV/36_ClassicPS.bin"
+  },
+  {
+   "name": "AozoraChorus",
+   "file": "FX2_DRV/37_AozoraChorus.bin"
+  },
+  {
+   "name": "GrandChoruium",
+   "file": "FX2_DRV/38_GrandChoruium.bin"
+  },
+  {
+   "name": "LiquidC",
+   "file": "FX2_DRV/39_LiquidC.bin"
+  },
+  {
+   "name": "ChoruiumB",
+   "file": "FX2_DRV/40_ChoruiumB.bin"
+  },
+  {
+   "name": "Detune",
+   "file": "FX2_DRV/41_Detune.bin"
+  },
+  {
+   "name": "Jetter",
+   "file": "FX2_DRV/42_Jetter.bin"
+  },
+  {
+   "name": "JetterB",
+   "file": "FX2_DRV/43_JetterB.bin"
+  },
+  {
+   "name": "Pulser",
+   "file": "FX2_DRV/44_Pulser.bin"
+  },
+  {
+   "name": "GrandVibrato",
+   "file": "FX2_DRV/45_GrandVibrato.bin"
+  },
+  {
+   "name": "Phaser90",
+   "file": "FX2_DRV/46_Phaser90.bin"
+  },
+  {
+   "name": "GreenPhaser",
+   "file": "FX2_DRV/47_GreenPhaser.bin"
+  },
+  {
+   "name": "Revolver",
+   "file": "FX2_DRV/48_Revolver.bin"
+  },
+  {
+   "name": "Helicopter",
+   "file": "FX2_DRV/49_Helicopter.bin"
+  },
+  {
+   "name": "CustomTrem",
+   "file": "FX2_DRV/50_CustomTrem.bin"
+  },
+  {
+   "name": "Sweller",
+   "file": "FX2_DRV/51_Sweller.bin"
+  },
+  {
+   "name": "GatedBoost",
+   "file": "FX2_DRV/52_GatedBoost.bin"
+  },
+  {
+   "name": "PitchShift",
+   "file": "FX2_DRV/53_PitchShift.bin"
+  },
+  {
+   "name": "PreciseAttack",
+   "file": "FX2_DRV/54_PreciseAttack.bin"
+  },
+  {
+   "name": "SoundClone_FX2",
+   "file": "FX2_DRV/55_SoundClone_FX2.bin"
+  },
+  {
+   "name": "SoundClone_FX2",
+   "file": "FX2_DRV/56_SoundClone_FX2.bin"
+  },
+  {
+   "name": "SoundClone_FX2",
+   "file": "FX2_DRV/57_SoundClone_FX2.bin"
+  },
+  {
+   "name": "SoundClone_FX2",
+   "file": "FX2_DRV/58_SoundClone_FX2.bin"
+  },
+  {
+   "name": "SoundClone_FX2",
+   "file": "FX2_DRV/59_SoundClone_FX2.bin"
+  }
+ ],
+ "AMP": [
+  {
+   "name": "TweedLux",
+   "file": "AMP/00_TweedLux.bin"
+  },
+  {
+   "name": "BasemanNorm",
+   "file": "AMP/01_BasemanNorm.bin"
+  },
+  {
+   "name": "BlackTwin",
+   "file": "AMP/02_BlackTwin.bin"
+  },
+  {
+   "name": "Voxy30HWNorm",
+   "file": "AMP/03_Voxy30HWNorm.bin"
+  },
+  {
+   "name": "JazzClean",
+   "file": "AMP/04_JazzClean.bin"
+  },
+  {
+   "name": "EmperorClean",
+   "file": "AMP/05_EmperorClean.bin"
+  },
+  {
+   "name": "SuperStarClean",
+   "file": "AMP/06_SuperStarClean.bin"
+  },
+  {
+   "name": "GlacianClean",
+   "file": "AMP/07_GlacianClean.bin"
+  },
+  {
+   "name": "TweedPrince",
+   "file": "AMP/08_TweedPrince.bin"
+  },
+  {
+   "name": "BlackPrince",
+   "file": "AMP/09_BlackPrince.bin"
+  },
+  {
+   "name": "BasemanBright",
+   "file": "AMP/10_BasemanBright.bin"
+  },
+  {
+   "name": "Voxy30HWTB",
+   "file": "AMP/11_Voxy30HWTB.bin"
+  },
+  {
+   "name": "EmperorDrive",
+   "file": "AMP/12_EmperorDrive.bin"
+  },
+  {
+   "name": "SuperStarDrive",
+   "file": "AMP/13_SuperStarDrive.bin"
+  },
+  {
+   "name": "Marshell45",
+   "file": "AMP/14_Marshell45.bin"
+  },
+  {
+   "name": "Marshell45Plus",
+   "file": "AMP/15_Marshell45Plus.bin"
+  },
+  {
+   "name": "Marshell45Jump",
+   "file": "AMP/16_Marshell45Jump.bin"
+  },
+  {
+   "name": "Marshell50",
+   "file": "AMP/17_Marshell50.bin"
+  },
+  {
+   "name": "Marshell50Plus",
+   "file": "AMP/18_Marshell50Plus.bin"
+  },
+  {
+   "name": "Marshell50Jump",
+   "file": "AMP/19_Marshell50Jump.bin"
+  },
+  {
+   "name": "HotKittyDrive",
+   "file": "AMP/20_HotKittyDrive.bin"
+  },
+  {
+   "name": "MesseIICPlus1",
+   "file": "AMP/21_MesseIICPlus1.bin"
+  },
+  {
+   "name": "MesseIICPlus2",
+   "file": "AMP/22_MesseIICPlus2.bin"
+  },
+  {
+   "name": "MesseIICPlus3",
+   "file": "AMP/23_MesseIICPlus3.bin"
+  },
+  {
+   "name": "Soloist100Crunch",
+   "file": "AMP/24_Soloist100Crunch.bin"
+  },
+  {
+   "name": "Marshell800",
+   "file": "AMP/25_Marshell800.bin"
+  },
+  {
+   "name": "FrymanB1",
+   "file": "AMP/26_FrymanB1.bin"
+  },
+  {
+   "name": "FrymanB2",
+   "file": "AMP/27_FrymanB2.bin"
+  },
+  {
+   "name": "GlacianDrive",
+   "file": "AMP/28_GlacianDrive.bin"
+  },
+  {
+   "name": "Marshell900",
+   "file": "AMP/29_Marshell900.bin"
+  },
+  {
+   "name": "DizzleVHB",
+   "file": "AMP/30_DizzleVHB.bin"
+  },
+  {
+   "name": "DizzleVHS",
+   "file": "AMP/31_DizzleVHS.bin"
+  },
+  {
+   "name": "EngleSaga1",
+   "file": "AMP/32_EngleSaga1.bin"
+  },
+  {
+   "name": "EngleSaga2",
+   "file": "AMP/33_EngleSaga2.bin"
+  },
+  {
+   "name": "FrymanHB",
+   "file": "AMP/34_FrymanHB.bin"
+  },
+  {
+   "name": "FrymanHBPlus",
+   "file": "AMP/35_FrymanHBPlus.bin"
+  },
+  {
+   "name": "Eddie51",
+   "file": "AMP/36_Eddie51.bin"
+  },
+  {
+   "name": "Soloist100Lead",
+   "file": "AMP/37_Soloist100Lead.bin"
+  },
+  {
+   "name": "MesseIVLead1",
+   "file": "AMP/38_MesseIVLead1.bin"
+  },
+  {
+   "name": "MesseIVLead2",
+   "file": "AMP/39_MesseIVLead2.bin"
+  },
+  {
+   "name": "MesseIVLead3",
+   "file": "AMP/40_MesseIVLead3.bin"
+  },
+  {
+   "name": "TangerineR100",
+   "file": "AMP/41_TangerineR100.bin"
+  },
+  {
+   "name": "RectorDualV",
+   "file": "AMP/42_RectorDualV.bin"
+  },
+  {
+   "name": "RectorDualM",
+   "file": "AMP/43_RectorDualM.bin"
+  },
+  {
+   "name": "DizzleVHBPlus",
+   "file": "AMP/44_DizzleVHBPlus.bin"
+  },
+  {
+   "name": "DizzleVHSPlus",
+   "file": "AMP/45_DizzleVHSPlus.bin"
+  },
+  {
+   "name": "BogerXTRedM",
+   "file": "AMP/46_BogerXTRedM.bin"
+  },
+  {
+   "name": "AlchemyPre",
+   "file": "AMP/47_AlchemyPre.bin"
+  },
+  {
+   "name": "AmpageClassic",
+   "file": "AMP/48_AmpageClassic.bin"
+  },
+  {
+   "name": "AmpageFilp",
+   "file": "AMP/49_AmpageFilp.bin"
+  },
+  {
+   "name": "VoxyBass",
+   "file": "AMP/50_VoxyBass.bin"
+  },
+  {
+   "name": "MesseBass400",
+   "file": "AMP/51_MesseBass400.bin"
+  },
+  {
+   "name": "AcousticPreamp1",
+   "file": "AMP/52_AcousticPreamp1.bin"
+  },
+  {
+   "name": "AcousticPreamp2",
+   "file": "AMP/53_AcousticPreamp2.bin"
+  },
+  {
+   "name": "Match30Clean",
+   "file": "AMP/54_Match30Clean.bin"
+  },
+  {
+   "name": "SoundClone_AMP",
+   "file": "AMP/55_SoundClone_AMP.bin"
+  },
+  {
+   "name": "SoundClone_AMP",
+   "file": "AMP/56_SoundClone_AMP.bin"
+  },
+  {
+   "name": "SoundClone_AMP",
+   "file": "AMP/57_SoundClone_AMP.bin"
+  },
+  {
+   "name": "SoundClone_AMP",
+   "file": "AMP/58_SoundClone_AMP.bin"
+  },
+  {
+   "name": "SoundClone_AMP",
+   "file": "AMP/59_SoundClone_AMP.bin"
+  }
+ ],
+ "IR_CAB": [
+  {
+   "name": "IR_CAB_IR",
+   "file": "IR_CAB/00_IR_CAB_IR.bin"
+  }
+ ],
+ "EQ": [
+  {
+   "name": "GuitarEQ1",
+   "file": "EQ/00_GuitarEQ1.bin"
+  },
+  {
+   "name": "GuitarEQ2",
+   "file": "EQ/01_GuitarEQ2.bin"
+  },
+  {
+   "name": "BassEQ1",
+   "file": "EQ/02_BassEQ1.bin"
+  },
+  {
+   "name": "BassEQ2",
+   "file": "EQ/03_BassEQ2.bin"
+  },
+  {
+   "name": "ParaEQ",
+   "file": "EQ/04_ParaEQ.bin"
+  },
+  {
+   "name": "GraphicEQ",
+   "file": "EQ/05_GraphicEQ.bin"
+  },
+  {
+   "name": "VEQ",
+   "file": "EQ/06_VEQ.bin"
+  }
+ ],
+ "FX3_MOD": [
+  {
+   "name": "AozoraChorus",
+   "file": "FX3_MOD/00_AozoraChorus.bin"
+  },
+  {
+   "name": "GrandChoruium",
+   "file": "FX3_MOD/01_GrandChoruium.bin"
+  },
+  {
+   "name": "LiquidC",
+   "file": "FX3_MOD/02_LiquidC.bin"
+  },
+  {
+   "name": "ChoruiumB",
+   "file": "FX3_MOD/03_ChoruiumB.bin"
+  },
+  {
+   "name": "Detune",
+   "file": "FX3_MOD/04_Detune.bin"
+  },
+  {
+   "name": "Jetter",
+   "file": "FX3_MOD/05_Jetter.bin"
+  },
+  {
+   "name": "JetterB",
+   "file": "FX3_MOD/06_JetterB.bin"
+  },
+  {
+   "name": "JetterN",
+   "file": "FX3_MOD/07_JetterN.bin"
+  },
+  {
+   "name": "TremJet",
+   "file": "FX3_MOD/08_TremJet.bin"
+  },
+  {
+   "name": "Pulser",
+   "file": "FX3_MOD/09_Pulser.bin"
+  },
+  {
+   "name": "GrandVibrato",
+   "file": "FX3_MOD/10_GrandVibrato.bin"
+  },
+  {
+   "name": "ShiverT",
+   "file": "FX3_MOD/11_ShiverT.bin"
+  },
+  {
+   "name": "Phaser90",
+   "file": "FX3_MOD/12_Phaser90.bin"
+  },
+  {
+   "name": "GreenPhaser",
+   "file": "FX3_MOD/13_GreenPhaser.bin"
+  },
+  {
+   "name": "Revolver",
+   "file": "FX3_MOD/14_Revolver.bin"
+  },
+  {
+   "name": "Helicopter",
+   "file": "FX3_MOD/15_Helicopter.bin"
+  },
+  {
+   "name": "CustomTrem",
+   "file": "FX3_MOD/16_CustomTrem.bin"
+  },
+  {
+   "name": "AcousticRefiner",
+   "file": "FX3_MOD/17_AcousticRefiner.bin"
+  },
+  {
+   "name": "AcSim",
+   "file": "FX3_MOD/18_AcSim.bin"
+  },
+  {
+   "name": "Toucher",
+   "file": "FX3_MOD/19_Toucher.bin"
+  },
+  {
+   "name": "Crier",
+   "file": "FX3_MOD/20_Crier.bin"
+  },
+  {
+   "name": "CleanOcta",
+   "file": "FX3_MOD/21_CleanOcta.bin"
+  },
+  {
+   "name": "Harmony",
+   "file": "FX3_MOD/22_Harmony.bin"
+  },
+  {
+   "name": "TeleLine",
+   "file": "FX3_MOD/23_TeleLine.bin"
+  },
+  {
+   "name": "Satisfaction",
+   "file": "FX3_MOD/24_Satisfaction.bin"
+  },
+  {
+   "name": "PathFilter",
+   "file": "FX3_MOD/25_PathFilter.bin"
+  },
+  {
+   "name": "BitKrusher",
+   "file": "FX3_MOD/26_BitKrusher.bin"
+  },
+  {
+   "name": "RingMod",
+   "file": "FX3_MOD/27_RingMod.bin"
+  },
+  {
+   "name": "Sweller",
+   "file": "FX3_MOD/28_Sweller.bin"
+  },
+  {
+   "name": "ClassicPS",
+   "file": "FX3_MOD/29_ClassicPS.bin"
+  }
+ ],
+ "DLY": [
+  {
+   "name": "Sweetie",
+   "file": "DLY/00_Sweetie.bin"
+  },
+  {
+   "name": "Recaller",
+   "file": "DLY/01_Recaller.bin"
+  },
+  {
+   "name": "PureEko",
+   "file": "DLY/02_PureEko.bin"
+  },
+  {
+   "name": "AnalogEko",
+   "file": "DLY/03_AnalogEko.bin"
+  },
+  {
+   "name": "MagEko",
+   "file": "DLY/04_MagEko.bin"
+  },
+  {
+   "name": "TubeEko",
+   "file": "DLY/05_TubeEko.bin"
+  },
+  {
+   "name": "Backmask",
+   "file": "DLY/06_Backmask.bin"
+  },
+  {
+   "name": "PingPong",
+   "file": "DLY/07_PingPong.bin"
+  },
+  {
+   "name": "MultiEko",
+   "file": "DLY/08_MultiEko.bin"
+  },
+  {
+   "name": "Slapback",
+   "file": "DLY/09_Slapback.bin"
+  },
+  {
+   "name": "VintageRack",
+   "file": "DLY/10_VintageRack.bin"
+  },
+  {
+   "name": "SweepEko",
+   "file": "DLY/11_SweepEko.bin"
+  },
+  {
+   "name": "TremEko",
+   "file": "DLY/12_TremEko.bin"
+  },
+  {
+   "name": "LofiEko",
+   "file": "DLY/13_LofiEko.bin"
+  },
+  {
+   "name": "RingEko",
+   "file": "DLY/14_RingEko.bin"
+  },
+  {
+   "name": "Ekoverb",
+   "file": "DLY/15_Ekoverb.bin"
+  },
+  {
+   "name": "2290Mod",
+   "file": "DLY/16_2290Mod.bin"
+  }
+ ],
+ "REVB": [
+  {
+   "name": "Room",
+   "file": "REVB/00_Room.bin"
+  },
+  {
+   "name": "Hall",
+   "file": "REVB/01_Hall.bin"
+  },
+  {
+   "name": "Church",
+   "file": "REVB/02_Church.bin"
+  },
+  {
+   "name": "Plate",
+   "file": "REVB/03_Plate.bin"
+  },
+  {
+   "name": "Spring",
+   "file": "REVB/04_Spring.bin"
+  },
+  {
+   "name": "Izumi",
+   "file": "REVB/05_Izumi.bin"
+  },
+  {
+   "name": "Northstar",
+   "file": "REVB/06_Northstar.bin"
+  },
+  {
+   "name": "Oceandeep",
+   "file": "REVB/07_Oceandeep.bin"
+  },
+  {
+   "name": "SweetSpace",
+   "file": "REVB/08_SweetSpace.bin"
+  },
+  {
+   "name": "Shimmer",
+   "file": "REVB/09_Shimmer.bin"
+  },
+  {
+   "name": "Church",
+   "file": "REVB/10_Church.bin"
+  }
+ ]
+}

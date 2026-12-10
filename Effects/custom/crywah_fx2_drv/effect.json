@@ -1,0 +1,27 @@
+{
+  "name": "CryWah",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../crywah_fx1/crywah.c"
+  ],
+  "rewrite_of": "FX2_DRV/27_CryWah.bin",
+  "params": [
+    {
+      "name": "Range",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Q",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

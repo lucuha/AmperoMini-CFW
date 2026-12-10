@@ -1,0 +1,27 @@
+{
+  "name": "TweedLux",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/00_TweedLux.bin",
+  "params": [
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 33
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "Output",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

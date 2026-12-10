@@ -1,0 +1,55 @@
+{
+  "name": "CHR Auto Wah",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "wah.c"
+  ],
+  "params": [
+    {
+      "name": "LEVEL",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "SENS",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Q +10",
+      "max": 80,
+      "default": 30
+    },
+    {
+      "name": "HI +10",
+      "max": 80,
+      "default": 20
+    },
+    {
+      "name": "LO +10",
+      "max": 80,
+      "default": 10
+    },
+    {
+      "name": "BOOST",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "BOOST ON",
+      "max": 1,
+      "default": 0,
+      "labels": [
+        "Off",
+        "On"
+      ]
+    },
+    {
+      "name": "MIX",
+      "max": 100,
+      "default": 100
+    }
+  ]
+}

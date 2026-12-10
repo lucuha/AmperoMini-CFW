@@ -1,0 +1,90 @@
+{
+  "name": "CHR Overdrive",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "drive.c"
+  ],
+  "params": [
+    {
+      "name": "LEVEL",
+      "max": 100,
+      "default": 75
+    },
+    {
+      "name": "GAIN",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "TREBLE",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "BASS",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "BOOST",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "MIX",
+      "max": 100,
+      "default": 100
+    },
+    {
+      "name": "OS",
+      "max": 1,
+      "default": 0,
+      "labels": [
+        "8X",
+        "4X"
+      ]
+    },
+    {
+      "name": "TYPE",
+      "max": 3,
+      "default": 0,
+      "labels": [
+        "Classic",
+        "Scream",
+        "Blues",
+        "Tube"
+      ]
+    },
+    {
+      "name": "MID +12",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "MID F +50",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "PRES +12",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "GATE",
+      "max": 100,
+      "default": 0
+    },
+    {
+      "name": "BOOST ON",
+      "max": 1,
+      "default": 0,
+      "labels": [
+        "Off",
+        "On"
+      ]
+    }
+  ]
+}

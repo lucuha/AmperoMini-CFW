@@ -1,0 +1,32 @@
+{
+  "name": "Spring",
+  "groups": [
+    "REVB"
+  ],
+  "sources": [
+    "spring_reverb.c"
+  ],
+  "rewrite_of": "REVB/04_Spring.bin",
+  "params": [
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Decay",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Trail",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

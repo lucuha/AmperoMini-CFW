@@ -1,0 +1,37 @@
+{
+  "name": "BitKrusher",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "bit_krusher.c"
+  ],
+  "rewrite_of": "FX1/18_BitKrusher.bin",
+  "params": [
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "Krush",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bit",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "Hi Cut",
+      "max": 100,
+      "default": 33
+    },
+    {
+      "name": "Lo Cut",
+      "max": 100,
+      "default": 63
+    }
+  ]
+}

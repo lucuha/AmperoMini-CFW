@@ -1,0 +1,93 @@
+{
+  "name": "CHR Fuzz",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "fuzz.c"
+  ],
+  "params": [
+    {
+      "name": "FUZZ",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "BIAS",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "CLEANUP",
+      "max": 100,
+      "default": 0
+    },
+    {
+      "name": "LEVEL +40",
+      "max": 60,
+      "default": 40
+    },
+    {
+      "name": "BASS +12",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "TREBLE +12",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "TONE +10",
+      "max": 20,
+      "default": 10
+    },
+    {
+      "name": "SAG",
+      "max": 100,
+      "default": 0
+    },
+    {
+      "name": "INPUT",
+      "max": 2,
+      "default": 0,
+      "labels": [
+        "Single",
+        "Hum",
+        "Buffer"
+      ]
+    },
+    {
+      "name": "TYPE",
+      "max": 1,
+      "default": 0,
+      "labels": [
+        "GE",
+        "SI"
+      ]
+    },
+    {
+      "name": "RAW",
+      "max": 1,
+      "default": 0,
+      "labels": [
+        "Off",
+        "On"
+      ]
+    },
+    {
+      "name": "OS",
+      "max": 1,
+      "default": 0,
+      "labels": [
+        "8X",
+        "4X"
+      ]
+    },
+    {
+      "name": "MIX",
+      "max": 100,
+      "default": 100
+    }
+  ]
+}

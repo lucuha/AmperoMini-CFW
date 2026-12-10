@@ -1,0 +1,1381 @@
+/* C transcription of AMP/43_RectorDualM.bin. SHA-256: 517de7f61a69f738d3bf64284337c5e649e7da853ff77ab68055a03910141b74. */
+#include "ampero_effect.h"
+
+#pragma clang fp contract(off)
+
+typedef uint32_t ScalarWord __attribute__((may_alias));
+
+static inline uint32_t to_bits(float value)
+{
+    union { float f; uint32_t u; } bits = {.f = value};
+    return bits.u;
+}
+
+static inline float from_bits(uint32_t value)
+{
+    union { float f; uint32_t u; } bits = {.u = value};
+    return bits.f;
+}
+
+static inline void flags_sub(uint32_t a, uint32_t b, int *n, int *z, int *c, int *v)
+{
+    uint32_t result = a - b;
+    *n = (int32_t)result < 0;
+    *z = result == 0;
+    *c = a >= b;
+    *v = ((a ^ b) & (a ^ result)) >> 31;
+}
+
+static inline void flags_add(uint32_t a, uint32_t b, int *n, int *z, int *c, int *v)
+{
+    uint32_t result = a + b;
+    *n = (int32_t)result < 0;
+    *z = result == 0;
+    *c = result < a;
+    *v = (~(a ^ b) & (a ^ result)) >> 31;
+}
+
+static float state[217];
+
+static const float stock_constants[] = {
+    0x0.0p+0f, 0x0.0p+0f, 0x0.0p+0f, 0x0.0p+0f,
+    0x1.4f8b580000000p-17f, 0x1.4f8b580000000p-16f, 0x1.f751040000000p-16f, 0x1.f751040000000p-15f,
+    0x1.797cc40000000p-14f, 0x1.10a1380000000p-13f, 0x1.797cc40000000p-13f, 0x1.f751040000000p-13f,
+    0x1.4f8b580000000p-12f, 0x1.a36e2e0000000p-12f, 0x1.0624de0000000p-11f, 0x1.3fd0d00000000p-11f,
+    0x1.7ebaf20000000p-11f, 0x1.c8216c0000000p-11f, 0x1.0e02220000000p-10f, 0x1.37f38c0000000p-10f,
+    0x1.69c23c0000000p-10f, 0x1.9e30020000000p-10f, 0x1.d53cde0000000p-10f, 0x1.08c3f40000000p-9f,
+    0x1.2988900000000p-9f, 0x1.4cec420000000p-9f, 0x1.72ef0a0000000p-9f, 0x1.9a41600000000p-9f,
+    0x1.c432ca0000000p-9f, 0x1.f212d80000000p-9f, 0x1.10a1380000000p-8f, 0x1.2988900000000p-8f,
+    0x1.43bf720000000p-8f, 0x1.5f45e00000000p-8f, 0x1.7c1bda0000000p-8f, 0x1.9ae9240000000p-8f,
+    0x1.ba5e360000000p-8f, 0x1.dbca960000000p-8f, 0x1.fe86840000000p-8f, 0x1.1148fe0000000p-7f,
+    0x1.244a620000000p-7f, 0x1.37f38c0000000p-7f, 0x1.4c447c0000000p-7f, 0x1.613d320000000p-7f,
+    0x1.7731900000000p-7f, 0x1.8e21960000000p-7f, 0x1.a5b9620000000p-7f, 0x1.bdf8f40000000p-7f,
+    0x1.d7342e0000000p-7f, 0x1.f1172e0000000p-7f, 0x1.05faec0000000p-6f, 0x1.13e8140000000p-6f,
+    0x1.2229200000000p-6f, 0x1.30e8000000000p-6f, 0x1.4024b40000000p-6f, 0x1.4fb54a0000000p-6f,
+    0x1.5fc3b40000000p-6f, 0x1.704ff40000000p-6f, 0x1.8130160000000p-6f, 0x1.92b7fe0000000p-6f,
+    0x1.a493c80000000p-6f, 0x1.b6ed680000000p-6f, 0x1.c9c4da0000000p-6f, 0x1.dd1a220000000p-6f,
+    0x1.f0c34c0000000p-6f, 0x1.028a1e0000000p-5f, 0x1.0cf1800000000p-5f, 0x1.1797cc0000000p-5f,
+    0x1.22680a0000000p-5f, 0x1.2d8c2a0000000p-5f, 0x1.38ef340000000p-5f, 0x1.44912a0000000p-5f,
+    0x1.5072080000000p-5f, 0x1.5ca6ca0000000p-5f, 0x1.69057e0000000p-5f, 0x1.75b8140000000p-5f,
+    0x1.82949a0000000p-5f, 0x1.8fd9fe0000000p-5f, 0x1.9d49520000000p-5f, 0x1.aaf7900000000p-5f,
+    0x1.b8f9b20000000p-5f, 0x1.c74fb60000000p-5f, 0x1.d5cfaa0000000p-5f, 0x1.e4a3840000000p-5f,
+    0x1.f3b6460000000p-5f, 0x1.018e760000000p-4f, 0x1.09613e0000000p-4f, 0x1.115df60000000p-4f,
+    0x1.197a240000000p-4f, 0x1.21b5c80000000p-4f, 0x1.2a1b5c0000000p-4f, 0x1.32aae20000000p-4f,
+    0x1.3b59de0000000p-4f, 0x1.44284e0000000p-4f, 0x1.4d2b2c0000000p-4f, 0x1.5643020000000p-4f,
+    0x1.5f8f480000000p-4f, 0x1.68fb000000000p-4f, 0x1.7290ac0000000p-4f, 0x1.7c45cc0000000p-4f,
+    0x1.8624de0000000p-4f, 0x1.902de00000000p-4f, 0x1.9a60d40000000p-4f, 0x1.a4b33e0000000p-4f,
+    0x1.af2f980000000p-4f, 0x1.b9d5e40000000p-4f, 0x1.c4a6220000000p-4f, 0x1.cfa0520000000p-4f,
+    0x1.dab9f60000000p-4f, 0x1.e5fd8a0000000p-4f, 0x1.f16b120000000p-4f, 0x1.fd028a0000000p-4f,
+    0x1.0461fa0000000p-3f, 0x1.0a57a80000000p-3f, 0x1.10624e0000000p-3f, 0x1.1681ec0000000p-3f,
+    0x1.1cb6840000000p-3f, 0x1.2300140000000p-3f, 0x1.295e9e0000000p-3f, 0x1.2fd2200000000p-3f,
+    0x1.365a9a0000000p-3f, 0x1.3cf80e0000000p-3f, 0x1.43aa7a0000000p-3f, 0x1.4a71de0000000p-3f,
+    0x1.51537a0000000p-3f, 0x1.5844d00000000p-3f, 0x1.5f505e0000000p-3f, 0x1.6670e20000000p-3f,
+    0x1.6da6620000000p-3f, 0x1.74f6160000000p-3f, 0x1.7c55860000000p-3f, 0x1.83cf2c0000000p-3f,
+    0x1.8b5dcc0000000p-3f, 0x1.9306a20000000p-3f, 0x1.9abf340000000p-3f, 0x1.a291fc0000000p-3f,
+    0x1.aa7efa0000000p-3f, 0x1.b27bb20000000p-3f, 0x1.ba92a40000000p-3f, 0x1.c2c3ca0000000p-3f,
+    0x1.cb09ea0000000p-3f, 0x1.d365020000000p-3f, 0x1.dbda520000000p-3f, 0x1.e4649a0000000p-3f,
+    0x1.ed03da0000000p-3f, 0x1.f5bd520000000p-3f, 0x1.fe91000000000p-3f, 0x1.03bcd40000000p-2f,
+    0x1.083e420000000p-2f, 0x1.0cca2e0000000p-2f, 0x1.1160960000000p-2f, 0x1.1606b80000000p-2f,
+    0x1.1ab7560000000p-2f, 0x1.1f72720000000p-2f, 0x1.243aa80000000p-2f, 0x1.290ffa0000000p-2f,
+    0x1.2defc80000000p-2f, 0x1.32dcb20000000p-2f, 0x1.37d6b60000000p-2f, 0x1.3cdb380000000p-2f,
+    0x1.41ecd40000000p-2f, 0x1.470b8c0000000p-2f, 0x1.4c37600000000p-2f, 0x1.516db00000000p-2f,
+    0x1.56b11c0000000p-2f, 0x1.5c01a40000000p-2f, 0x1.615ca60000000p-2f, 0x1.66c7640000000p-2f,
+    0x1.6c3c9e0000000p-2f, 0x1.71bef40000000p-2f, 0x1.774e660000000p-2f, 0x1.7ceaf20000000p-2f,
+    0x1.82949a0000000p-2f, 0x1.8848be0000000p-2f, 0x1.8e0c9e0000000p-2f, 0x1.93daf80000000p-2f,
+    0x1.99b90e0000000p-2f, 0x1.9fa1a00000000p-2f, 0x1.a599ee0000000p-2f, 0x1.ab9cb60000000p-2f,
+    0x1.b1ac9a0000000p-2f, 0x1.b7cc3a0000000p-2f, 0x1.bdf6560000000p-2f, 0x1.c42d8c0000000p-2f,
+    0x1.ca747e0000000p-2f, 0x1.d0c5ec0000000p-2f, 0x1.d727140000000p-2f, 0x1.dd95580000000p-2f,
+    0x1.e40e180000000p-2f, 0x1.ea96920000000p-2f, 0x1.f12c280000000p-2f, 0x1.f7d1780000000p-2f,
+    0x1.fe81460000000p-2f, 0x1.02a0660000000p-1f, 0x1.0605680000000p-1f, 0x1.0972480000000p-1f,
+    0x1.0ce5b40000000p-1f, 0x1.1060fe0000000p-1f, 0x1.13e2d60000000p-1f, 0x1.1769ec0000000p-1f,
+    0x1.1afa300000000p-1f, 0x1.1e8fb00000000p-1f, 0x1.222d0e0000000p-1f, 0x1.25d0fa0000000p-1f,
+    0x1.297b740000000p-1f, 0x1.2d2dcc0000000p-1f, 0x1.30e6b00000000p-1f, 0x1.34a7720000000p-1f,
+    0x1.386ec20000000p-1f, 0x1.3c3c9e0000000p-1f, 0x1.40125a0000000p-1f, 0x1.43eea20000000p-1f,
+    0x1.47d1780000000p-1f, 0x1.4bbc2c0000000p-1f, 0x1.4fad6c0000000p-1f, 0x1.53a68c0000000p-1f,
+    0x1.57a7860000000p-1f, 0x1.5baf100000000p-1f, 0x1.5fbd280000000p-1f, 0x1.63d31c0000000p-1f,
+    0x1.67ef9e0000000p-1f, 0x1.6c13fe0000000p-1f, 0x1.70403a0000000p-1f, 0x1.7473040000000p-1f,
+    0x1.78adac0000000p-1f, 0x1.7ceee00000000p-1f, 0x1.8137f40000000p-1f, 0x1.8587940000000p-1f,
+    0x1.89df120000000p-1f, 0x1.8e3e6c0000000p-1f, 0x1.92a5a40000000p-1f, 0x1.97136a0000000p-1f,
+    0x1.9b890e0000000p-1f, 0x1.a0053e0000000p-1f, 0x1.a4894c0000000p-1f, 0x1.a915380000000p-1f,
+    0x1.ada9000000000p-1f, 0x1.b243560000000p-1f, 0x1.b6e6da0000000p-1f, 0x1.bb90ea0000000p-1f,
+    0x1.c0418a0000000p-1f, 0x1.c4fb540000000p-1f, 0x1.c9bbae0000000p-1f, 0x1.ce83e40000000p-1f,
+    0x1.d353f80000000p-1f, 0x1.d82be80000000p-1f, 0x1.dd0bb60000000p-1f, 0x1.e1f3620000000p-1f,
+    0x1.e6e19c0000000p-1f, 0x1.ebd7b20000000p-1f, 0x1.f0d6f60000000p-1f, 0x1.f5dcc60000000p-1f,
+    0x1.faea740000000p-1f, 0x1.0000000000000p+0f, 0x1.0000000000000p+0f, 0x1.0000000000000p+0f,
+    0x0.0p+0f, 0x0.0p+0f, 0x0.0p+0f, 0x0.0p+0f,
+    0x0.0p+0f, 0x0.0p+0f, 0x0.0p+0f, 0x1.4f8b580000000p-17f,
+    0x1.4f8b580000000p-17f, 0x1.4f8b580000000p-16f, 0x1.f751040000000p-16f, 0x1.a36e2e0000000p-15f,
+    0x1.f751040000000p-15f, 0x1.4f8b580000000p-14f, 0x1.cd5f9a0000000p-14f, 0x1.2599ee0000000p-13f,
+    0x1.64840e0000000p-13f, 0x1.b866e40000000p-13f, 0x1.10a1380000000p-12f, 0x1.450efe0000000p-12f,
+    0x1.83f91e0000000p-12f, 0x1.c2e33e0000000p-12f, 0x1.0b630a0000000p-11f, 0x1.3554760000000p-11f,
+    0x1.5f45e00000000p-11f, 0x1.93b3a60000000p-11f, 0x1.c8216c0000000p-11f, 0x1.0385c60000000p-10f,
+    0x1.22fad60000000p-10f, 0x1.450efe0000000p-10f, 0x1.6c61520000000p-10f, 0x1.93b3a60000000p-10f,
+    0x1.c044280000000p-10f, 0x1.ecd4aa0000000p-10f, 0x1.0f51ac0000000p-9f, 0x1.2988900000000p-9f,
+    0x1.465e8a0000000p-9f, 0x1.6334820000000p-9f, 0x1.82a9940000000p-9f, 0x1.a36e2e0000000p-9f,
+    0x1.c6d1e20000000p-9f, 0x1.eb851e0000000p-9f, 0x1.096bba0000000p-8f, 0x1.1dbcaa0000000p-8f,
+    0x1.335d240000000p-8f, 0x1.49a5660000000p-8f, 0x1.613d320000000p-8f, 0x1.797cc40000000p-8f,
+    0x1.93b3a60000000p-8f, 0x1.ae92500000000p-8f, 0x1.ca18be0000000p-8f, 0x1.e7967c0000000p-8f,
+    0x1.02de000000000p-7f, 0x1.12ec6c0000000p-7f, 0x1.234eba0000000p-7f, 0x1.3458ce0000000p-7f,
+    0x1.465e8a0000000p-7f, 0x1.58b8280000000p-7f, 0x1.6c0d700000000p-7f, 0x1.7fb69a0000000p-7f,
+    0x1.945b6c0000000p-7f, 0x1.a9a8040000000p-7f, 0x1.bf9c620000000p-7f, 0x1.d638860000000p-7f,
+    0x1.edd0520000000p-7f, 0x1.0307f20000000p-6f, 0x1.0fa5900000000p-6f, 0x1.1c97100000000p-6f,
+    0x1.29dc720000000p-6f, 0x1.379faa0000000p-6f, 0x1.45b6c40000000p-6f, 0x1.544bb20000000p-6f,
+    0x1.635e740000000p-6f, 0x1.72c51a0000000p-6f, 0x1.82a9940000000p-6f, 0x1.930be00000000p-6f,
+    0x1.a3ec020000000p-6f, 0x1.b520080000000p-6f, 0x1.c6d1e20000000p-6f, 0x1.d9018e0000000p-6f,
+    0x1.ebaf100000000p-6f, 0x1.feda660000000p-6f, 0x1.0941c80000000p-5f, 0x1.1355480000000p-5f,
+    0x1.1da7b00000000p-5f, 0x1.2839040000000p-5f, 0x1.3309420000000p-5f, 0x1.3e2d620000000p-5f,
+    0x1.497b740000000p-5f, 0x1.551d680000000p-5f, 0x1.60fe480000000p-5f, 0x1.6d330a0000000p-5f,
+    0x1.79a6b60000000p-5f, 0x1.86594a0000000p-5f, 0x1.935fc40000000p-5f, 0x1.a0ba200000000p-5f,
+    0x1.ae3e6c0000000p-5f, 0x1.bc2b940000000p-5f, 0x1.ca57a80000000p-5f, 0x1.d8d79e0000000p-5f,
+    0x1.e7967c0000000p-5f, 0x1.f6a9400000000p-5f, 0x1.0307f20000000p-4f, 0x1.0adaba0000000p-4f,
+    0x1.12e1f00000000p-4f, 0x1.1b089a0000000p-4f, 0x1.2359360000000p-4f, 0x1.2bde400000000p-4f,
+    0x1.3482be0000000p-4f, 0x1.3d512e0000000p-4f, 0x1.4649900000000p-4f, 0x1.4f76600000000p-4f,
+    0x1.58c2a40000000p-4f, 0x1.6243560000000p-4f, 0x1.6be37e0000000p-4f, 0x1.75c2900000000p-4f,
+    0x1.7fc1160000000p-4f, 0x1.89f40a0000000p-4f, 0x1.9450f00000000p-4f, 0x1.9ed7c60000000p-4f,
+    0x1.a9930c0000000p-4f, 0x1.b482be0000000p-4f, 0x1.bf9c620000000p-4f, 0x1.cadff80000000p-4f,
+    0x1.d657fc0000000p-4f, 0x1.e2046c0000000p-4f, 0x1.eddace0000000p-4f, 0x1.f9e5a00000000p-4f,
+    0x1.03126e0000000p-3f, 0x1.094c440000000p-3f, 0x1.0f9b140000000p-3f, 0x1.1604180000000p-3f,
+    0x1.1c87540000000p-3f, 0x1.232a060000000p-3f, 0x1.29e1b00000000p-3f, 0x1.30b3920000000p-3f,
+    0x1.379faa0000000p-3f, 0x1.3ea5f80000000p-3f, 0x1.45c67e0000000p-3f, 0x1.4d06780000000p-3f,
+    0x1.545b6c0000000p-3f, 0x1.5bcfd40000000p-3f, 0x1.6363b20000000p-3f, 0x1.6b0c880000000p-3f,
+    0x1.72d4d40000000p-3f, 0x1.7ab7560000000p-3f, 0x1.82b94e0000000p-3f, 0x1.8ad57c0000000p-3f,
+    0x1.9311200000000p-3f, 0x1.9b66fa0000000p-3f, 0x1.a3d70a0000000p-3f, 0x1.ac6bce0000000p-3f,
+    0x1.b51aca0000000p-3f, 0x1.bde93a0000000p-3f, 0x1.c6d1e20000000p-3f, 0x1.cfd9fe0000000p-3f,
+    0x1.d9018e0000000p-3f, 0x1.e248940000000p-3f, 0x1.ebaf100000000p-3f, 0x1.f52fc20000000p-3f,
+    0x1.fed5280000000p-3f, 0x1.044d020000000p-2f, 0x1.093c8a0000000p-2f, 0x1.0e3e6c0000000p-2f,
+    0x1.13500a0000000p-2f, 0x1.1871600000000p-2f, 0x1.1da2720000000p-2f, 0x1.22e33e0000000p-2f,
+    0x1.2836660000000p-2f, 0x1.2d99460000000p-2f, 0x1.330be00000000p-2f, 0x1.3890d60000000p-2f,
+    0x1.3e25840000000p-2f, 0x1.43c9ee0000000p-2f, 0x1.4980b20000000p-2f, 0x1.4f49d00000000p-2f,
+    0x1.5522a60000000p-2f, 0x1.5b0dd80000000p-2f, 0x1.6108c40000000p-2f, 0x1.67160a0000000p-2f,
+    0x1.6d35a80000000p-2f, 0x1.7365020000000p-2f, 0x1.79a6b60000000p-2f, 0x1.7ffd600000000p-2f,
+    0x1.8663c80000000p-2f, 0x1.8cd9e80000000p-2f, 0x1.9365020000000p-2f, 0x1.9a02760000000p-2f,
+    0x1.a0b2420000000p-2f, 0x1.a774680000000p-2f, 0x1.ae48e80000000p-2f, 0x1.b52fc20000000p-2f,
+    0x1.bc28f60000000p-2f, 0x1.c334820000000p-2f, 0x1.ca55080000000p-2f, 0x1.d187e80000000p-2f,
+    0x1.d8cfc00000000p-2f, 0x1.e027520000000p-2f, 0x1.e793de0000000p-2f, 0x1.ef15620000000p-2f,
+    0x1.f6a9400000000p-2f, 0x1.fe4f760000000p-2f, 0x1.0305540000000p-1f, 0x1.06ed680000000p-1f,
+    0x1.0adea80000000p-1f, 0x1.0eda660000000p-1f, 0x1.12e0a00000000p-1f, 0x1.16f0060000000p-1f,
+    0x1.1b0b3a0000000p-1f, 0x1.1f2f980000000p-1f, 0x1.235d240000000p-1f, 0x1.27967c0000000p-1f,
+    0x1.2bda520000000p-1f, 0x1.3027520000000p-1f, 0x1.3480200000000p-1f, 0x1.38e3680000000p-1f,
+    0x1.3d512e0000000p-1f, 0x1.41c8220000000p-1f, 0x1.464ae00000000p-1f, 0x1.4ad96a0000000p-1f,
+    0x1.4f71220000000p-1f, 0x1.5414a40000000p-1f, 0x1.58c2a40000000p-1f, 0x1.5d7b200000000p-1f,
+    0x1.623f680000000p-1f, 0x1.670e2c0000000p-1f, 0x1.6be8bc0000000p-1f, 0x1.70cdc80000000p-1f,
+    0x1.75bea00000000p-1f, 0x1.7ab9f60000000p-1f, 0x1.7fc1160000000p-1f, 0x1.84d4020000000p-1f,
+    0x1.89f16c0000000p-1f, 0x1.8f1aa00000000p-1f, 0x1.944e500000000p-1f, 0x1.998f1e0000000p-1f,
+    0x1.9eda660000000p-1f, 0x1.a432ca0000000p-1f, 0x1.a995aa0000000p-1f, 0x1.af04580000000p-1f,
+    0x1.b47ed00000000p-1f, 0x1.ba05140000000p-1f, 0x1.bf97240000000p-1f, 0x1.c536500000000p-1f,
+    0x1.cadff80000000p-1f, 0x1.d096bc0000000p-1f, 0x1.d6594a0000000p-1f, 0x1.dc27a60000000p-1f,
+    0x1.e201ce0000000p-1f, 0x1.e7e9100000000p-1f, 0x1.eddc1e0000000p-1f, 0x1.f3dc480000000p-1f,
+    0x1.f9e83e0000000p-1f, 0x1.0000000000000p+0f, 0x1.0000000000000p+0f, 0x1.0000000000000p+0f,
+    0x1.0101020000000p-8f, -0x1.205bc00000000p-10f, -0x1.6f00680000000p-11f, 0x1.a36e2e0000000p-14f,
+    0x1.89374c0000000p-10f, 0x1.a36e2e0000000p-9f, 0x1.3a92a40000000p-8f, 0x1.5b573e0000000p-8f,
+    0x1.bda5120000000p-9f, -0x1.a36e2e0000000p-10f, -0x1.2d77320000000p-7f, -0x1.1eb8520000000p-6f,
+    -0x1.7dbf480000000p-6f, -0x1.73eab40000000p-6f, -0x1.930be00000000p-7f, 0x1.3dd9800000000p-7f,
+    0x1.58e21a0000000p-5f, 0x1.4a8c160000000p-4f, 0x1.e8a71e0000000p-4f, 0x1.3404ea0000000p-3f,
+    0x1.57a7860000000p-3f, 0x1.57a7860000000p-3f, 0x1.3404ea0000000p-3f, 0x1.e8a71e0000000p-4f,
+    0x1.4a8c160000000p-4f, 0x1.58e21a0000000p-5f, 0x1.3dd9800000000p-7f, -0x1.930be00000000p-7f,
+    -0x1.73eab40000000p-6f, -0x1.7dbf480000000p-6f, -0x1.1eb8520000000p-6f, -0x1.2d77320000000p-7f,
+    -0x1.a36e2e0000000p-10f, 0x1.bda5120000000p-9f, 0x1.5b573e0000000p-8f, 0x1.3a92a40000000p-8f,
+    0x1.a36e2e0000000p-9f, 0x1.89374c0000000p-10f, 0x1.a36e2e0000000p-14f, -0x1.6f00680000000p-11f,
+    -0x1.205bc00000000p-10f,
+};
+
+#include "../stock_lfo.h"
+#include "../gatedboost_fx1/gated_boost_math.h"
+static void update_presence(void)
+{
+    uintptr_t r0 = 0, r1 = 0;
+    float s0 = 0, s1 = 0, s10 = 0, s16 = 0, s17 = 0, s18 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0, s8 = 0, s9 = 0;
+    r0 = (uintptr_t)((uint8_t *)state + 0); /* 0x32166: ldr r0, [pc, #0x100] */
+    s0 = 8.000000e+00f; /* 0x32168: vmov.f32 s0, #8.000000e+00 */
+    s18 = 2.000000e+01f; /* 0x32170: vmov.f32 s18, #2.000000e+01 */
+    s1 = *(float *)(r0 + (28)); /* 0x32174: vldr s1, [r0, #28] */
+    s0 = (s1 * s0); /* 0x32178: vmul.f32 s0, s1, s0 */
+    s16 = -s1; /* 0x3217c: vneg.f32 s16, s1 */
+    s1 = (s0 / s18); /* 0x32180: vdiv.f32 s1, s0, s18 */
+    s0 = 1.000000e+01f; /* 0x32184: vmov.f32 s0, #1.000000e+01 */
+    s0 = stock_gain_pow10(s1); /* 0x32188: bl 0x30418 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x418> */
+    s1 = (s16 / s18); /* 0x3218c: vdiv.f32 s1, s16, s18 */
+    s17 = s0; /* 0x32190: vmov.f32 s17, s0 */
+    s0 = 1.000000e+01f; /* 0x32194: vmov.f32 s0, #1.000000e+01 */
+    s0 = stock_gain_pow10(s1); /* 0x32198: bl 0x30418 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x418> */
+    s16 = s0; /* 0x3219c: vmov.f32 s16, s0 */
+    s0 = 0x1.23ca620000000p-4f; /* 0x321a0: vldr s0, [pc, #200] */
+    s0 = stock_lfo_tan(s0); /* 0x321a4: bl 0x30c0c <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0xc0c> */
+    s2 = s0; /* 0x321a8: vmov.f32 s2, s0 */
+    s0 = 0x1.d2dd6a0000000p-8f; /* 0x321ac: vldr s0, [pc, #192] */
+    s18 = s2; /* 0x321b0: vmov.f32 s18, s2 */
+    s0 = stock_lfo_tan(s0); /* 0x321b4: bl 0x30c0c <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0xc0c> */
+    s1 = 1.000000e+00f; /* 0x321b8: vmov.f32 s1, #1.000000e+00 */
+    s2 = 2.000000e+00f; /* 0x321bc: vmov.f32 s2, #2.000000e+00 */
+    s3 = (s1 / s16); /* 0x321c0: vdiv.f32 s3, s1, s16 */
+    s6 = (s17 + s1); /* 0x321c4: vadd.f32 s6, s17, s1 */
+    s5 = (s16 + s1); /* 0x321c8: vadd.f32 s5, s16, s1 */
+    r0 = (uintptr_t)((uint8_t *)state + 332); /* 0x321cc: ldr r0, [pc, #0xa4] */
+    r1 = (uintptr_t)((uint8_t *)state + 72); /* 0x321ce: ldr r1, [pc, #0xa8] */
+    s4 = (s1 / s17); /* 0x321d0: vdiv.f32 s4, s1, s17 */
+    s10 = (s3 + s1); /* 0x321d4: vadd.f32 s10, s3, s1 */
+    s7 = (s2 / s6); /* 0x321d8: vdiv.f32 s7, s2, s6 */
+    s3 = (s4 + s1); /* 0x321dc: vadd.f32 s3, s4, s1 */
+    s4 = s1; /* 0x321e0: vmov.f32 s4, s1 */
+    s9 = (s2 / s5); /* 0x321e4: vdiv.f32 s9, s2, s5 */
+    s5 = s1; /* 0x321e8: vmov.f32 s5, s1 */
+    s8 = (s2 / s10); /* 0x321ec: vdiv.f32 s8, s2, s10 */
+    s10 = (s18 + s7); /* 0x321f0: vadd.f32 s10, s18, s7 */
+    s7 = (s18 - s7); /* 0x321f4: vsub.f32 s7, s18, s7 */
+    s4 = s4 + (s0 * s9); /* 0x321f8: vmla.f32 s4, s0, s9 */
+    s5 = -s5 + (s0 * s9); /* 0x321fc: vnmls.f32 s5, s0, s9 */
+    s6 = (s2 / s3); /* 0x32200: vdiv.f32 s6, s2, s3 */
+    s3 = s1; /* 0x32204: vmov.f32 s3, s1 */
+    s3 = s3 + (s0 * s8); /* 0x32208: vmla.f32 s3, s0, s8 */
+    s1 = -s1 + (s0 * s8); /* 0x3220c: vnmls.f32 s1, s0, s8 */
+    s0 = (s10 * s4); /* 0x32210: vmul.f32 s0, s10, s4 */
+    s9 = (s18 + s6); /* 0x32214: vadd.f32 s9, s18, s6 */
+    s2 = (s18 - s6); /* 0x32218: vsub.f32 s2, s18, s6 */
+    s6 = (s10 * s5); /* 0x3221c: vmul.f32 s6, s10, s5 */
+    s5 = (s7 * s5); /* 0x32220: vmul.f32 s5, s7, s5 */
+    s8 = (s9 * s3); /* 0x32224: vmul.f32 s8, s9, s3 */
+    s3 = (s2 * s3); /* 0x32228: vmul.f32 s3, s2, s3 */
+    s6 = s6 + (s7 * s4); /* 0x3222c: vmla.f32 s6, s7, s4 */
+    s9 = (s9 * s1); /* 0x32230: vmul.f32 s9, s9, s1 */
+    s8 = s8 + (s2 * s1); /* 0x32234: vmla.f32 s8, s2, s1 */
+    s2 = (s3 / s0); /* 0x32238: vdiv.f32 s2, s3, s0 */
+    s3 = (s5 / s0); /* 0x3223c: vdiv.f32 s3, s5, s0 */
+    s1 = (s9 / s0); /* 0x32240: vdiv.f32 s1, s9, s0 */
+    s4 = (s8 / s0); /* 0x32244: vdiv.f32 s4, s8, s0 */
+    *(float *)(r0 + (0)) = s1; /* 0x32248: vstr s1, [r0] */
+    s5 = (s6 / s0); /* 0x3224c: vdiv.f32 s5, s6, s0 */
+    *(float *)(r0 + (4)) = s4; /* 0x32250: vstr s4, [r0, #4] */
+    *(float *)(r0 + (8)) = s2; /* 0x32254: vstr s2, [r0, #8] */
+    *(float *)(r1 + (0)) = s5; /* 0x32258: vstr s5, [r1] */
+    *(float *)(r1 + (4)) = s3; /* 0x3225c: vstr s3, [r1, #4] */
+    return; /* 0x32264: pop {r4, pc} */
+}
+
+static void update_tone(void)
+{
+    uintptr_t r0 = 0, r1 = 0;
+    float s0 = 0, s1 = 0, s10 = 0, s11 = 0, s12 = 0, s13 = 0, s14 = 0, s15 = 0, s16 = 0, s17 = 0, s18 = 0, s19 = 0, s2 = 0, s20 = 0, s21 = 0, s22 = 0, s23 = 0, s24 = 0, s25 = 0, s26 = 0, s27 = 0, s28 = 0, s29 = 0, s3 = 0, s30 = 0, s31 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0, s8 = 0, s9 = 0;
+    s1 = 0x1.3333340000000p-4f; /* 0x31de0: vldr s1, [pc, #436] */
+    s5 = 0x1.1d8c620000000p-6f; /* 0x31de4: vldr s5, [pc, #436] */
+    s7 = 0x1.024ae80000000p-6f; /* 0x31de8: vldr s7, [pc, #436] */
+    s2 = 0x1.7a19e80000000p-5f; /* 0x31dec: vldr s2, [pc, #436] */
+    s17 = 0x1.1720840000000p-6f; /* 0x31df0: vldr s17, [pc, #436] */
+    s19 = 0x1.8e10fa0000000p-5f; /* 0x31df4: vldr s19, [pc, #436] */
+    s22 = 0x1.de64ba0000000p-7f; /* 0x31df8: vldr s22, [pc, #436] */
+    s18 = 0x1.ac49b40000000p-6f; /* 0x31dfc: vldr s18, [pc, #436] */
+    s20 = 0x1.37d0e40000000p-4f; /* 0x31e00: vldr s20, [pc, #436] */
+    s21 = 0x1.2e872c0000000p-4f; /* 0x31e04: vldr s21, [pc, #436] */
+    s23 = 0x1.8722d40000000p-6f; /* 0x31e08: vldr s23, [pc, #436] */
+    s11 = 0x1.56523e0000000p-1f; /* 0x31e0c: vldr s11, [pc, #436] */
+    s13 = 0x1.eeb3780000000p+0f; /* 0x31e10: vldr s13, [pc, #436] */
+    s15 = 0x1.dbeb8e0000000p+0f; /* 0x31e14: vldr s15, [pc, #436] */
+    s16 = 0x1.30c2760000000p-1f; /* 0x31e18: vldr s16, [pc, #436] */
+    s14 = 3.000000e+00f; /* 0x31e1c: vmov.f32 s14, #3.000000e+00 */
+    s24 = 0x1.1589040000000p+0f; /* 0x31e20: vldr s24, [pc, #432] */
+    s3 = 0x1.cbfc220000000p-6f; /* 0x31e24: vldr s3, [pc, #432] */
+    s27 = 0x1.753b7e0000000p+1f; /* 0x31e28: vldr s27, [pc, #432] */
+    s4 = 0x1.1e2bdc0000000p-7f; /* 0x31e2c: vldr s4, [pc, #432] */
+    s25 = 0x1.3b94d20000000p-7f; /* 0x31e30: vldr s25, [pc, #432] */
+    s26 = 0x1.8a8dfc0000000p+1f; /* 0x31e34: vldr s26, [pc, #432] */
+    s28 = 0x1.bd47aa0000000p-6f; /* 0x31e38: vldr s28, [pc, #432] */
+    s29 = 0x1.d5c8060000000p-1f; /* 0x31e3c: vldr s29, [pc, #432] */
+    s12 = 0x1.99999a0000000p-6f; /* 0x31e40: vldr s12, [pc, #432] */
+    s6 = 0x1.11db6a0000000p-6f; /* 0x31e44: vldr s6, [pc, #432] */
+    s8 = 0x1.8bc2c60000000p-5f; /* 0x31e48: vldr s8, [pc, #432] */
+    s9 = 0x1.7cbc740000000p-5f; /* 0x31e4c: vldr s9, [pc, #432] */
+    s30 = 0x1.e79d880000000p-7f; /* 0x31e50: vldr s30, [pc, #432] */
+    s31 = 0x1.c8e09a0000000p-12f; /* 0x31e54: vldr s31, [pc, #432] */
+    r0 = (uintptr_t)((uint8_t *)state + 0); /* 0x31e58: ldr r0, [pc, #0x1b0] */
+    s0 = *(float *)(r0 + (52)); /* 0x31e5a: vldr s0, [r0, #52] */
+    s10 = (s0 * s1); /* 0x31e5e: vmul.f32 s10, s0, s1 */
+    s1 = *(float *)(r0 + (44)); /* 0x31e62: vldr s1, [r0, #44] */
+    s3 = (s0 * s3); /* 0x31e66: vmul.f32 s3, s0, s3 */
+    s2 = (s0 * s2); /* 0x31e6a: vmul.f32 s2, s0, s2 */
+    s24 = (s1 * s24); /* 0x31e6e: vmul.f32 s24, s1, s24 */
+    s27 = (s1 * s27); /* 0x31e72: vmul.f32 s27, s1, s27 */
+    s3 = s3 - (s1 * s26); /* 0x31e76: vmls.f32 s3, s1, s26 */
+    s2 = s2 - (s1 * s5); /* 0x31e7a: vmls.f32 s2, s1, s5 */
+    s24 = s24 - (s0 * s25); /* 0x31e7e: vmls.f32 s24, s0, s25 */
+    s25 = *(float *)(r0 + (60)); /* 0x31e82: vldr s25, [r0, #60] */
+    s27 = s27 - (s0 * s28); /* 0x31e86: vmls.f32 s27, s0, s28 */
+    s4 = (s0 * s4); /* 0x31e8a: vmul.f32 s4, s0, s4 */
+    s26 = (s10 * s25); /* 0x31e8e: vmul.f32 s26, s10, s25 */
+    s11 = (s1 * s11); /* 0x31e92: vmul.f32 s11, s1, s11 */
+    s2 = s2 + (s25 * s21); /* 0x31e96: vmla.f32 s2, s25, s21 */
+    s4 = s4 - (s1 * s29); /* 0x31e9a: vmls.f32 s4, s1, s29 */
+    s26 = s26 - (s0 * s19); /* 0x31e9e: vmls.f32 s26, s0, s19 */
+    s19 = (s1 * s7); /* 0x31ea2: vmul.f32 s19, s1, s7 */
+    s24 = s24 + (s11 * s0); /* 0x31ea6: vmla.f32 s24, s11, s0 */
+    s14 = (s1 * s14); /* 0x31eaa: vmul.f32 s14, s1, s14 */
+    s12 = (s0 * s12); /* 0x31eae: vmul.f32 s12, s0, s12 */
+    s19 = s19 - (s0 * s22); /* 0x31eb2: vmls.f32 s19, s0, s22 */
+    s26 = s26 - (s25 * s20); /* 0x31eb6: vmls.f32 s26, s25, s20 */
+    s20 = (s1 * s5); /* 0x31eba: vmul.f32 s20, s1, s5 */
+    s5 = (s1 * s13); /* 0x31ebe: vmul.f32 s5, s1, s13 */
+    s13 = (s1 * s15); /* 0x31ec2: vmul.f32 s13, s1, s15 */
+    s15 = (s1 * s16); /* 0x31ec6: vmul.f32 s15, s1, s16 */
+    s20 = s20 + (s0 * s17); /* 0x31eca: vmla.f32 s20, s0, s17 */
+    s26 = s26 - (s5 * s0); /* 0x31ece: vmls.f32 s26, s5, s0 */
+    s3 = s3 - (s5 * s0); /* 0x31ed2: vmls.f32 s3, s5, s0 */
+    s19 = s19 - (s25 * s23); /* 0x31ed6: vmls.f32 s19, s25, s23 */
+    s27 = s27 + (s13 * s0); /* 0x31eda: vmla.f32 s27, s13, s0 */
+    s5 = (s0 * s0); /* 0x31ede: vmul.f32 s5, s0, s0 */
+    s20 = s20 + (s25 * s18); /* 0x31ee2: vmla.f32 s20, s25, s18 */
+    s4 = s4 - (s15 * s0); /* 0x31ee6: vmls.f32 s4, s15, s0 */
+    s2 = s2 + (s13 * s0); /* 0x31eea: vmla.f32 s2, s13, s0 */
+    s19 = s19 - (s15 * s0); /* 0x31eee: vmls.f32 s19, s15, s0 */
+    s26 = s26 - (s14 * s25); /* 0x31ef2: vmls.f32 s26, s14, s25 */
+    s24 = s24 - (s5 * s6); /* 0x31ef6: vmls.f32 s24, s5, s6 */
+    s20 = s20 + (s11 * s0); /* 0x31efa: vmla.f32 s20, s11, s0 */
+    s3 = s3 + (s5 * s8); /* 0x31efe: vmla.f32 s3, s5, s8 */
+    s27 = s27 - (s5 * s9); /* 0x31f02: vmls.f32 s27, s5, s9 */
+    s2 = s2 + (s14 * s25); /* 0x31f06: vmla.f32 s2, s14, s25 */
+    s19 = s19 - (s1 * s25); /* 0x31f0a: vmls.f32 s19, s1, s25 */
+    s26 = s26 - (s1 * s7); /* 0x31f0e: vmls.f32 s26, s1, s7 */
+    s20 = s20 + (s1 * s25); /* 0x31f12: vmla.f32 s20, s1, s25 */
+    s0 = 0x1.9d44aa0000000p-12f; /* 0x31f16: vldr s0, [pc, #248] */
+    r0 = (uintptr_t)((uint8_t *)state + 284); /* 0x31f1a: ldr r0, [pc, #0x108] */
+    s2 = s2 - (s10 * s25); /* 0x31f1c: vmls.f32 s2, s10, s25 */
+    s19 = s19 + (s12 * s25); /* 0x31f20: vmla.f32 s19, s12, s25 */
+    s26 = s26 + (s5 * s8); /* 0x31f24: vmla.f32 s26, s5, s8 */
+    s20 = s20 - (s12 * s25); /* 0x31f28: vmls.f32 s20, s12, s25 */
+    s4 = s4 + (s5 * s30); /* 0x31f2c: vmla.f32 s4, s5, s30 */
+    s13 = 0x1.cffd9a0000000p-6f; /* 0x31f30: vldr s13, [pc, #224] */
+    s2 = s2 - (s5 * s9); /* 0x31f34: vmls.f32 s2, s5, s9 */
+    s19 = s19 + (s5 * s30); /* 0x31f38: vmla.f32 s19, s5, s30 */
+    r1 = r0 - (0x10); /* 0x31f3c: sub.w r1, r0, #0x10 */
+    s20 = s20 - (s5 * s6); /* 0x31f40: vmls.f32 s20, s5, s6 */
+    s5 = (s26 - s0); /* 0x31f44: vsub.f32 s5, s26, s0 */
+    s15 = 0x1.3ff1c20000000p-4f; /* 0x31f48: vldr s15, [pc, #204] */
+    s2 = (s2 - s31); /* 0x31f4c: vsub.f32 s2, s2, s31 */
+    s16 = 0x1.259c1c0000000p-4f; /* 0x31f50: vldr s16, [pc, #200] */
+    s0 = (s19 + s0); /* 0x31f54: vadd.f32 s0, s19, s0 */
+    s6 = (s20 + s31); /* 0x31f58: vadd.f32 s6, s20, s31 */
+    s11 = 0x1.6697ae0000000p-6f; /* 0x31f5c: vldr s11, [pc, #192] */
+    s1 = (s24 + s13); /* 0x31f60: vadd.f32 s1, s24, s13 */
+    *(float *)(r1 + (0)) = s6; /* 0x31f64: vstr s6, [r1] */
+    *(float *)(r1 + (4)) = s5; /* 0x31f68: vstr s5, [r1, #4] */
+    s3 = (s3 - s15); /* 0x31f6c: vsub.f32 s3, s3, s15 */
+    *(float *)(r1 + (8)) = s2; /* 0x31f70: vstr s2, [r1, #8] */
+    s7 = (s27 + s16); /* 0x31f74: vadd.f32 s7, s27, s16 */
+    *(float *)(r1 + (12)) = s0; /* 0x31f78: vstr s0, [r1, #12] */
+    s4 = (s4 - s11); /* 0x31f7c: vsub.f32 s4, s4, s11 */
+    *(float *)(r0 + (0)) = s1; /* 0x31f80: vstr s1, [r0] */
+    *(float *)(r0 + (4)) = s3; /* 0x31f84: vstr s3, [r0, #4] */
+    *(float *)(r0 + (8)) = s7; /* 0x31f88: vstr s7, [r0, #8] */
+    *(float *)(r0 + (12)) = s4; /* 0x31f8c: vstr s4, [r0, #12] */
+    return; /* 0x31f94: bx lr */
+}
+
+static void update_fixed_tone(void)
+{
+    uintptr_t r0 = 0, r1 = 0;
+    float s0 = 0, s1 = 0, s10 = 0, s11 = 0, s12 = 0, s13 = 0, s14 = 0, s15 = 0, s16 = 0, s17 = 0, s18 = 0, s19 = 0, s2 = 0, s20 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0, s8 = 0, s9 = 0;
+    int c = 0, n = 0, v = 0, z = 0;
+    r0 = (uintptr_t)((uint8_t *)state + 0); /* 0x3202c: ldr r0, [pc, #0xdc] */
+    r1 = 0x3e99999au; /* 0x3202e: ldr r1, [pc, #0xd8] */
+    s0 = *(float *)(r0 + (20)); /* 0x32030: vldr s0, [r0, #20] */
+    r0 = to_bits(s0); /* 0x32034: vmov r0, s0 */
+    flags_sub(r0, r1, &n, &z, &c, &v); /* 0x32038: cmp r0, r1 */
+    if (n != v) { s0 = 0x1.3333340000000p-2f; } /* 0x3203c: vldrlt s0, [pc, #208] */
+    s1 = (s0 * s0); /* 0x32040: vmul.f32 s1, s0, s0 */
+    s6 = 0x1.137a6a0000000p-1f; /* 0x32044: vldr s6, [pc, #216] */
+    s7 = -0x1.0dc3160000000p-1f; /* 0x32048: vldr s7, [pc, #216] */
+    s2 = -0x1.df1bce0000000p+0f; /* 0x3204c: vldr s2, [pc, #196] */
+    s8 = -0x1.137a6a0000000p-1f; /* 0x32050: vldr s8, [pc, #212] */
+    s3 = 0x1.8818760000000p-1f; /* 0x32054: vldr s3, [pc, #192] */
+    s4 = 0x1.0dc3160000000p-1f; /* 0x32058: vldr s4, [pc, #208] */
+    s6 = (s1 * s6); /* 0x3205c: vmul.f32 s6, s1, s6 */
+    s5 = 0x1.b0f9680000000p-4f; /* 0x32060: vldr s5, [pc, #184] */
+    s7 = (s1 * s7); /* 0x32064: vmul.f32 s7, s1, s7 */
+    s20 = 0x1.fd50720000000p-1f; /* 0x32068: vldr s20, [pc, #196] */
+    s2 = (s1 * s2); /* 0x3206c: vmul.f32 s2, s1, s2 */
+    s8 = (s1 * s8); /* 0x32070: vmul.f32 s8, s1, s8 */
+    s16 = 0x1.1699fe0000000p-1f; /* 0x32074: vldr s16, [pc, #200] */
+    s3 = (s1 * s3); /* 0x32078: vmul.f32 s3, s1, s3 */
+    s4 = (s1 * s4); /* 0x3207c: vmul.f32 s4, s1, s4 */
+    s19 = 0x1.df38820000000p+0f; /* 0x32080: vldr s19, [pc, #176] */
+    s9 = 0x1.0a92ec0000000p-1f; /* 0x32084: vldr s9, [pc, #188] */
+    s5 = (s1 * s5); /* 0x32088: vmul.f32 s5, s1, s5 */
+    s18 = 0x1.8ac8020000000p-1f; /* 0x3208c: vldr s18, [pc, #168] */
+    s10 = 0x1.1678ce0000000p-1f; /* 0x32090: vldr s10, [pc, #180] */
+    s1 = s1 - (s0 * s20); /* 0x32094: vmls.f32 s1, s0, s20 */
+    s17 = 0x1.b2c45e0000000p-4f; /* 0x32098: vldr s17, [pc, #160] */
+    s11 = 0x1.0ab41c0000000p-1f; /* 0x3209c: vldr s11, [pc, #172] */
+    s6 = s6 - (s0 * s16); /* 0x320a0: vmls.f32 s6, s0, s16 */
+    s2 = s2 + (s0 * s19); /* 0x320a4: vmla.f32 s2, s0, s19 */
+    s7 = s7 + (s0 * s9); /* 0x320a8: vmla.f32 s7, s0, s9 */
+    r0 = (uintptr_t)((uint8_t *)state + 156); /* 0x320ac: ldr r0, [pc, #0xb0] */
+    s12 = 0x1.0eb0a80000000p-6f; /* 0x320ae: vldr s12, [pc, #160] */
+    s3 = s3 - (s0 * s18); /* 0x320b2: vmls.f32 s3, s0, s18 */
+    s8 = s8 + (s0 * s10); /* 0x320b6: vmla.f32 s8, s0, s10 */
+    s5 = s5 - (s0 * s17); /* 0x320ba: vmls.f32 s5, s0, s17 */
+    s4 = s4 - (s0 * s11); /* 0x320be: vmls.f32 s4, s0, s11 */
+    s13 = 0x1.f0efba0000000p-10f; /* 0x320c2: vldr s13, [pc, #144] */
+    s14 = 0x1.0863460000000p-6f; /* 0x320c6: vldr s14, [pc, #144] */
+    s0 = (s1 - s12); /* 0x320ca: vsub.f32 s0, s1, s12 */
+    *(float *)(r0 + (0)) = s6; /* 0x320ce: vstr s6, [r0] */
+    s15 = 0x1.8c19b20000000p-10f; /* 0x320d2: vldr s15, [pc, #136] */
+    *(float *)(r0 + (4)) = s7; /* 0x320d6: vstr s7, [r0, #4] */
+    s1 = (s2 - s13); /* 0x320da: vsub.f32 s1, s2, s13 */
+    *(float *)(r0 + (8)) = s8; /* 0x320de: vstr s8, [r0, #8] */
+    r1 = r0 + (0x10); /* 0x320e2: add.w r1, r0, #0x10 */
+    s2 = (s3 + s14); /* 0x320e6: vadd.f32 s2, s3, s14 */
+    *(float *)(r0 + (12)) = s4; /* 0x320ea: vstr s4, [r0, #12] */
+    s3 = (s5 + s15); /* 0x320ee: vadd.f32 s3, s5, s15 */
+    *(float *)(r1 + (0)) = s0; /* 0x320f2: vstr s0, [r1] */
+    *(float *)(r1 + (4)) = s1; /* 0x320f6: vstr s1, [r1, #4] */
+    *(float *)(r1 + (8)) = s2; /* 0x320fa: vstr s2, [r1, #8] */
+    *(float *)(r1 + (12)) = s3; /* 0x320fe: vstr s3, [r1, #12] */
+    return; /* 0x32106: bx lr */
+}
+
+static void init(uint16_t *knob, uint16_t *tap)
+{
+    uintptr_t r0 = (uintptr_t)knob, r1 = 0, r12 = 0, r2 = 0, r3 = 0, r4 = 0, r5 = 0;
+    float s0 = 0, s1 = 0, s10 = 0, s11 = 0, s12 = 0, s13 = 0, s14 = 0, s15 = 0, s16 = 0, s17 = 0, s18 = 0, s19 = 0, s2 = 0, s20 = 0, s21 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0, s8 = 0, s9 = 0;
+    int c = 0, n = 0, v = 0, z = 0;
+    r2 = (uintptr_t)((const uint8_t *)stock_constants + 0); /* 0x30f2e: ldr r2, [pc, #0x320] */
+    r12 = (uintptr_t)((const uint8_t *)stock_constants + 1024); /* 0x30f30: ldr.w r12, [pc, #0x328] */
+    r1 = *(uint16_t *)(r0 + (0)); /* 0x30f38: ldrh r1, [r0] */
+    r1 = r2 + ((r1 << 2)); /* 0x30f3a: add.w r1, r2, r1, lsl #2 */
+    r2 = (uintptr_t)((uint8_t *)state + 0); /* 0x30f3e: ldr r2, [pc, #0x314] */
+    s0 = *(float *)(r1 + (0)); /* 0x30f40: vldr s0, [r1] */
+    r1 = (uintptr_t)((const uint8_t *)stock_constants + 2048); /* 0x30f44: ldr r1, [pc, #0x310] */
+    *(float *)(r2 + (20)) = s0; /* 0x30f46: vstr s0, [r2, #20] */
+    r3 = *(uint16_t *)(r0 + (2)); /* 0x30f4a: ldrh r3, [r0, #0x2] */
+    s1 = *(float *)(r1 + (0)); /* 0x30f4c: vldr s1, [r1] */
+    s0 = from_bits(r3); /* 0x30f50: vmov s0, r3 */
+    s0 = (float)to_bits(s0); /* 0x30f54: vcvt.f32.u32 s0, s0 */
+    s0 = (s0 * s1); /* 0x30f58: vmul.f32 s0, s0, s1 */
+    *(float *)(r2 + (28)) = s0; /* 0x30f5c: vstr s0, [r2, #28] */
+    r3 = *(uint16_t *)(r0 + (4)); /* 0x30f60: ldrh r3, [r0, #0x4] */
+    s0 = from_bits(r3); /* 0x30f62: vmov s0, r3 */
+    s0 = (float)to_bits(s0); /* 0x30f66: vcvt.f32.u32 s0, s0 */
+    s0 = (s0 * s1); /* 0x30f6a: vmul.f32 s0, s0, s1 */
+    *(float *)(r2 + (36)) = s0; /* 0x30f6e: vstr s0, [r2, #36] */
+    r3 = *(uint16_t *)(r0 + (6)); /* 0x30f72: ldrh r3, [r0, #0x6] */
+    r3 = r12 + ((r3 << 2)); /* 0x30f74: add.w r3, r12, r3, lsl #2 */
+    s0 = *(float *)(r3 + (0)); /* 0x30f78: vldr s0, [r3] */
+    *(float *)(r2 + (44)) = s0; /* 0x30f7c: vstr s0, [r2, #44] */
+    r3 = *(uint16_t *)(r0 + (8)); /* 0x30f80: ldrh r3, [r0, #0x8] */
+    s0 = from_bits(r3); /* 0x30f82: vmov s0, r3 */
+    s0 = (float)to_bits(s0); /* 0x30f86: vcvt.f32.u32 s0, s0 */
+    s0 = (s0 * s1); /* 0x30f8a: vmul.f32 s0, s0, s1 */
+    *(float *)(r2 + (52)) = s0; /* 0x30f8e: vstr s0, [r2, #52] */
+    r0 = *(uint16_t *)(r0 + (10)); /* 0x30f92: ldrh r0, [r0, #0xa] */
+    s0 = 0x0.0p+0f; /* 0x30f94: vldr s0, [pc, #712] */
+    s2 = s1; /* 0x30f98: vmov.f32 s2, s1 */
+    s1 = from_bits(r0); /* 0x30f9c: vmov s1, r0 */
+    r0 = (uintptr_t)((uint8_t *)state + 120); /* 0x30fa0: ldr r0, [pc, #0x2c0] */
+    r1 = 0x0; z = r1 == 0; n = (int32_t)r1 < 0; /* 0x30fa2: movs r1, #0x0 */
+    s1 = (float)to_bits(s1); /* 0x30fa4: vcvt.f32.u32 s1, s1 */
+    s1 = (s1 * s2); /* 0x30fa8: vmul.f32 s1, s1, s2 */
+    *(float *)(r2 + (60)) = s1; /* 0x30fac: vstr s1, [r2, #60] */
+    *(float *)(r2 + (0)) = s0; /* 0x30fb0: vstr s0, [r2] */
+    *(float *)(r2 + (4)) = s0; /* 0x30fb4: vstr s0, [r2, #4] */
+    *(float *)(r2 + (8)) = s0; /* 0x30fb8: vstr s0, [r2, #8] */
+    *(float *)(r2 + (12)) = s0; /* 0x30fbc: vstr s0, [r2, #12] */
+    *(ScalarWord *)(r0 + (12)) = r1; /* 0x30fc0: str r1, [r0, #0xc] */
+    *(ScalarWord *)(r0 + (16)) = r1; /* 0x30fc2: str r1, [r0, #0x10] */
+    *(ScalarWord *)(r0 + (20)) = r1; /* 0x30fc4: str r1, [r0, #0x14] */
+    *(ScalarWord *)(r0 + (24)) = r1; /* 0x30fc6: str r1, [r0, #0x18] */
+    *(ScalarWord *)(r0 + (28)) = r1; /* 0x30fc8: str r1, [r0, #0x1c] */
+    *(ScalarWord *)(r0 + (32)) = r1; /* 0x30fca: str r1, [r0, #0x20] */
+    *(ScalarWord *)(r0 + (68)) = r1; /* 0x30fcc: str r1, [r0, #0x44] */
+    *(ScalarWord *)(r0 + (72)) = r1; /* 0x30fce: str r1, [r0, #0x48] */
+    *(ScalarWord *)(r0 + (76)) = r1; /* 0x30fd0: str r1, [r0, #0x4c] */
+    *(ScalarWord *)(r0 + (80)) = r1; /* 0x30fd2: str r1, [r0, #0x50] */
+    *(ScalarWord *)(r0 + (84)) = r1; /* 0x30fd4: str r1, [r0, #0x54] */
+    *(ScalarWord *)(r0 + (88)) = r1; /* 0x30fd6: str r1, [r0, #0x58] */
+    *(ScalarWord *)(r0 + (92)) = r1; /* 0x30fd8: str r1, [r0, #0x5c] */
+    *(ScalarWord *)(r0 + (96)) = r1; /* 0x30fda: str r1, [r0, #0x60] */
+    *(ScalarWord *)(r0 + (124)) = r1; /* 0x30fdc: str r1, [r0, #0x7c] */
+    *(ScalarWord *)(r0 + (128)) = r1; /* 0x30fde: str.w r1, [r0, #0x80] */
+    *(ScalarWord *)(r0 + (132)) = r1; /* 0x30fe2: str.w r1, [r0, #0x84] */
+    *(ScalarWord *)(r0 + (136)) = r1; /* 0x30fe6: str.w r1, [r0, #0x88] */
+    *(ScalarWord *)(r0 + (140)) = r1; /* 0x30fea: str.w r1, [r0, #0x8c] */
+    *(ScalarWord *)(r0 + (144)) = r1; /* 0x30fee: str.w r1, [r0, #0x90] */
+    *(ScalarWord *)(r0 + (180)) = r1; /* 0x30ff2: str.w r1, [r0, #0xb4] */
+    *(ScalarWord *)(r0 + (184)) = r1; /* 0x30ff6: str.w r1, [r0, #0xb8] */
+    *(ScalarWord *)(r0 + (188)) = r1; /* 0x30ffa: str.w r1, [r0, #0xbc] */
+    *(ScalarWord *)(r0 + (192)) = r1; /* 0x30ffe: str.w r1, [r0, #0xc0] */
+    *(ScalarWord *)(r0 + (196)) = r1; /* 0x31002: str.w r1, [r0, #0xc4] */
+    *(ScalarWord *)(r0 + (200)) = r1; /* 0x31006: str.w r1, [r0, #0xc8] */
+    *(ScalarWord *)(r0 + (204)) = r1; /* 0x3100a: str.w r1, [r0, #0xcc] */
+    *(ScalarWord *)(r0 + (208)) = r1; /* 0x3100e: str.w r1, [r0, #0xd0] */
+    *(ScalarWord *)(r0 + (224)) = r1; /* 0x31012: str.w r1, [r0, #0xe0] */
+    *(ScalarWord *)(r0 + (228)) = r1; /* 0x31016: str.w r1, [r0, #0xe4] */
+    *(ScalarWord *)(r0 + (232)) = r1; /* 0x3101a: str.w r1, [r0, #0xe8] */
+    *(ScalarWord *)(r0 + (236)) = r1; /* 0x3101e: str.w r1, [r0, #0xec] */
+    *(ScalarWord *)(r0 + (240)) = r1; /* 0x31022: str.w r1, [r0, #0xf0] */
+    *(ScalarWord *)(r0 + (244)) = r1; /* 0x31026: str.w r1, [r0, #0xf4] */
+    *(ScalarWord *)(r0 + (260)) = r1; /* 0x3102a: str.w r1, [r0, #0x104] */
+    *(ScalarWord *)(r0 + (264)) = r1; /* 0x3102e: str.w r1, [r0, #0x108] */
+    *(ScalarWord *)(r0 + (268)) = r1; /* 0x31032: str.w r1, [r0, #0x10c] */
+    *(ScalarWord *)(r0 + (272)) = r1; /* 0x31036: str.w r1, [r0, #0x110] */
+    *(ScalarWord *)(r0 + (276)) = r1; /* 0x3103a: str.w r1, [r0, #0x114] */
+    *(ScalarWord *)(r0 + (280)) = r1; /* 0x3103e: str.w r1, [r0, #0x118] */
+    *(ScalarWord *)(r0 + (296)) = r1; /* 0x31042: str.w r1, [r0, #0x128] */
+    *(ScalarWord *)(r0 + (300)) = r1; /* 0x31046: str.w r1, [r0, #0x12c] */
+    *(ScalarWord *)(r0 + (304)) = r1; /* 0x3104a: str.w r1, [r0, #0x130] */
+    *(ScalarWord *)(r0 + (308)) = r1; /* 0x3104e: str.w r1, [r0, #0x134] */
+    *(ScalarWord *)(r0 + (312)) = r1; /* 0x31052: str.w r1, [r0, #0x138] */
+    *(ScalarWord *)(r0 + (316)) = r1; /* 0x31056: str.w r1, [r0, #0x13c] */
+    *(ScalarWord *)(r0 + (332)) = r1; /* 0x3105a: str.w r1, [r0, #0x14c] */
+    *(ScalarWord *)(r0 + (336)) = r1; /* 0x3105e: str.w r1, [r0, #0x150] */
+    *(ScalarWord *)(r0 + (340)) = r1; /* 0x31062: str.w r1, [r0, #0x154] */
+    *(ScalarWord *)(r0 + (344)) = r1; /* 0x31066: str.w r1, [r0, #0x158] */
+    *(ScalarWord *)(r0 + (348)) = r1; /* 0x3106a: str.w r1, [r0, #0x15c] */
+    *(ScalarWord *)(r0 + (352)) = r1; /* 0x3106e: str.w r1, [r0, #0x160] */
+    *(ScalarWord *)(r0 + (368)) = r1; /* 0x31072: str.w r1, [r0, #0x170] */
+    *(ScalarWord *)(r0 + (372)) = r1; /* 0x31076: str.w r1, [r0, #0x174] */
+    *(ScalarWord *)(r0 + (376)) = r1; /* 0x3107a: str.w r1, [r0, #0x178] */
+    *(ScalarWord *)(r0 + (380)) = r1; /* 0x3107e: str.w r1, [r0, #0x17c] */
+    *(ScalarWord *)(r0 + (384)) = r1; /* 0x31082: str.w r1, [r0, #0x180] */
+    *(ScalarWord *)(r0 + (388)) = r1; /* 0x31086: str.w r1, [r0, #0x184] */
+    *(ScalarWord *)(r0 + (404)) = r1; /* 0x3108a: str.w r1, [r0, #0x194] */
+    *(ScalarWord *)(r0 + (408)) = r1; /* 0x3108e: str.w r1, [r0, #0x198] */
+    *(ScalarWord *)(r0 + (412)) = r1; /* 0x31092: str.w r1, [r0, #0x19c] */
+    *(ScalarWord *)(r0 + (416)) = r1; /* 0x31096: str.w r1, [r0, #0x1a0] */
+    *(ScalarWord *)(r0 + (420)) = r1; /* 0x3109a: str.w r1, [r0, #0x1a4] */
+    *(ScalarWord *)(r0 + (424)) = r1; /* 0x3109e: str.w r1, [r0, #0x1a8] */
+    r1 = 0xa0; z = r1 == 0; n = (int32_t)r1 < 0; /* 0x310a2: movs r1, #0xa0 */
+    r0 = r0 + (0x1ac); /* 0x310a4: add.w r0, r0, #0x1ac */
+    memset((void *)r0, 0, r1); /* 0x310a8: bl 0x3012c <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x12c> */
+    r0 = (uintptr_t)((uint8_t *)state + 708); /* 0x310ac: ldr r0, [pc, #0x1b8] */
+    r1 = 0xa0; z = r1 == 0; n = (int32_t)r1 < 0; /* 0x310ae: movs r1, #0xa0 */
+    memset((void *)r0, 0, r1); /* 0x310b0: bl 0x3012c <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x12c> */
+    s0 = 0x1.d804e20000000p+11f; /* 0x310b4: vldr s0, [pc, #436] */
+    s1 = -0x1.d543280000000p+12f; /* 0x310b8: vldr s1, [pc, #436] */
+    s2 = 0x1.d287980000000p+11f; /* 0x310bc: vldr s2, [pc, #436] */
+    s3 = -0x1.f0b6aa0000000p+0f; /* 0x310c0: vldr s3, [pc, #436] */
+    s4 = 0x1.e1f4ae0000000p-1f; /* 0x310c4: vldr s4, [pc, #436] */
+    r0 = (uintptr_t)((uint8_t *)state + 120); /* 0x310c8: ldr r0, [pc, #0x198] */
+    *(float *)(r0 + (0)) = s0; /* 0x310ca: vstr s0, [r0] */
+    *(float *)(r0 + (4)) = s1; /* 0x310ce: vstr s1, [r0, #4] */
+    *(float *)(r0 + (8)) = s2; /* 0x310d2: vstr s2, [r0, #8] */
+    r0 = (uintptr_t)((uint8_t *)state + 64); /* 0x310d6: ldr r0, [pc, #0x1a8] */
+    *(float *)(r0 + (0)) = s3; /* 0x310d8: vstr s3, [r0] */
+    *(float *)(r0 + (4)) = s4; /* 0x310dc: vstr s4, [r0, #4] */
+    update_fixed_tone(); /* 0x310e0: bl 0x32028 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x2028> */
+    s17 = 0x1.6cbcfa0000000p-2f; /* 0x310e4: vldr s17, [pc, #412] */
+    s0 = s17; /* 0x310e8: vmov.f32 s0, s17 */
+    s0 = stock_lfo(s0, false); /* 0x310ec: bl 0x30a7c <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0xa7c> */
+    s1 = 0x1.69fbe80000000p+0f; /* 0x310f0: vldr s1, [pc, #404] */
+    s16 = (s0 / s1); /* 0x310f4: vdiv.f32 s16, s0, s1 */
+    s0 = s17; /* 0x310f8: vmov.f32 s0, s17 */
+    s0 = stock_lfo(s0, true); /* 0x310fc: bl 0x302c8 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x2c8> */
+    s2 = 1.000000e+00f; /* 0x31100: vmov.f32 s2, #1.000000e+00 */
+    s1 = 5.000000e-01f; /* 0x31104: vmov.f32 s1, #5.000000e-01 */
+    s0 = (s2 - s0); /* 0x31108: vsub.f32 s0, s2, s0 */
+    r4 = (uintptr_t)((uint8_t *)state + 220); /* 0x3110c: ldr r4, [pc, #0x17c] */
+    s0 = (s0 * s1); /* 0x3110e: vmul.f32 s0, s0, s1 */
+    *(float *)(r4 + (0)) = s0; /* 0x31112: vstr s0, [r4] */
+    s0 = s17; /* 0x31116: vmov.f32 s0, s17 */
+    s0 = stock_lfo(s0, true); /* 0x3111a: bl 0x302c8 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x2c8> */
+    s1 = 1.000000e+00f; /* 0x3111e: vmov.f32 s1, #1.000000e+00 */
+    r5 = r4 + (0xc); /* 0x31122: add.w r5, r4, #0xc */
+    s0 = (s1 - s0); /* 0x31126: vsub.f32 s0, s1, s0 */
+    s1 = 1.000000e+00f; /* 0x3112a: vmov.f32 s1, #1.000000e+00 */
+    *(float *)(r4 + (4)) = s0; /* 0x3112e: vstr s0, [r4, #4] */
+    s0 = *(float *)(r4 + (0)); /* 0x31132: vldr s0, [r4] */
+    s1 = (s16 + s1); /* 0x31136: vadd.f32 s1, s16, s1 */
+    *(float *)(r4 + (8)) = s0; /* 0x3113a: vstr s0, [r4, #8] */
+    s0 = s17; /* 0x3113e: vmov.f32 s0, s17 */
+    *(float *)(r5 + (0)) = s1; /* 0x31142: vstr s1, [r5] */
+    s0 = stock_lfo(s0, true); /* 0x31146: bl 0x302c8 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x2c8> */
+    s2 = -2.000000e+00f; /* 0x3114a: vmov.f32 s2, #-2.000000e+00 */
+    s1 = 1.000000e+00f; /* 0x3114e: vmov.f32 s1, #1.000000e+00 */
+    s0 = (s0 * s2); /* 0x31152: vmul.f32 s0, s0, s2 */
+    s1 = (s1 - s16); /* 0x31156: vsub.f32 s1, s1, s16 */
+    *(float *)(r5 + (4)) = s0; /* 0x3115a: vstr s0, [r5, #4] */
+    *(float *)(r5 + (8)) = s1; /* 0x3115e: vstr s1, [r5, #8] */
+    update_tone(); /* 0x31162: bl 0x31ddc <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1ddc> */
+    update_presence(); /* 0x31166: bl 0x32164 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x2164> */
+    s0 = -0x1.59d2660000000p+0f; /* 0x3116a: vldr s0, [pc, #292] */
+    s1 = 0x1.59d2660000000p+0f; /* 0x3116e: vldr s1, [pc, #292] */
+    s2 = 0x1.5f08f20000000p-1f; /* 0x31172: vldr s2, [pc, #292] */
+    r2 = r4 + (0x94); /* 0x31176: add.w r2, r4, #0x94 */
+    s3 = 0x1.54c26e0000000p-1f; /* 0x3117a: vldr s3, [pc, #288] */
+    s4 = -0x1.fe00680000000p+0f; /* 0x3117e: vldr s4, [pc, #288] */
+    s5 = 0x1.fc22720000000p-1f; /* 0x31182: vldr s5, [pc, #288] */
+    s6 = 0x1.7b1c640000000p-1f; /* 0x31186: vldr s6, [pc, #288] */
+    r12 = r2 + (0x24); /* 0x3118a: add.w r12, r2, #0x24 */
+    s7 = 0x1.38ebca0000000p-1f; /* 0x3118e: vldr s7, [pc, #284] */
+    s8 = -0x1.d806900000000p+0f; /* 0x31192: vldr s8, [pc, #284] */
+    s9 = 0x1.b0a1080000000p-1f; /* 0x31196: vldr s9, [pc, #284] */
+    s10 = 0x1.7ae2860000000p-1f; /* 0x3119a: vldr s10, [pc, #284] */
+    r0 = r2 + (0x48); /* 0x3119e: add.w r0, r2, #0x48 */
+    s11 = 0x1.3ce4220000000p-1f; /* 0x311a2: vldr s11, [pc, #280] */
+    *(float *)(r2 + (0)) = s2; /* 0x311a6: vstr s2, [r2] */
+    r4 = (uintptr_t)((uint8_t *)state + 104); /* 0x311aa: ldr r4, [pc, #0x128] */
+    r1 = r0 + (0x24); /* 0x311ac: add.w r1, r0, #0x24 */
+    *(float *)(r2 + (4)) = s0; /* 0x311b0: vstr s0, [r2, #4] */
+    *(float *)(r2 + (8)) = s3; /* 0x311b4: vstr s3, [r2, #8] */
+    r2 = r4 - (0x18); /* 0x311b8: sub.w r2, r4, #0x18 */
+    r3 = r0 + (0x48); /* 0x311bc: add.w r3, r0, #0x48 */
+    *(float *)(r2 + (0)) = s4; /* 0x311c0: vstr s4, [r2] */
+    *(float *)(r2 + (4)) = s5; /* 0x311c4: vstr s5, [r2, #4] */
+    *(float *)(r12 + (0)) = s6; /* 0x311c8: vstr s6, [r12] */
+    flags_add(r2, 0x8, &n, &z, &c, &v); r2 = r2 + (0x8); /* 0x311cc: adds r2, #0x8 */
+    *(float *)(r12 + (4)) = s0; /* 0x311ce: vstr s0, [r12, #4] */
+    *(float *)(r12 + (8)) = s7; /* 0x311d2: vstr s7, [r12, #8] */
+    *(float *)(r2 + (0)) = s8; /* 0x311d6: vstr s8, [r2] */
+    *(float *)(r2 + (4)) = s9; /* 0x311da: vstr s9, [r2, #4] */
+    *(float *)(r0 + (0)) = s10; /* 0x311de: vstr s10, [r0] */
+    *(float *)(r0 + (4)) = s0; /* 0x311e2: vstr s0, [r0, #4] */
+    *(float *)(r0 + (8)) = s11; /* 0x311e6: vstr s11, [r0, #8] */
+    s12 = -0x1.a68a680000000p+0f; /* 0x311ea: vldr s12, [pc, #212] */
+    r0 = r2 + (0x8); /* 0x311ee: add.w r0, r2, #0x8 */
+    s13 = 0x1.537ff40000000p-1f; /* 0x311f2: vldr s13, [pc, #208] */
+    *(float *)(r0 + (0)) = s12; /* 0x311f6: vstr s12, [r0] */
+    s14 = -0x1.14bc5e0000000p-2f; /* 0x311fa: vldr s14, [pc, #204] */
+    *(float *)(r0 + (4)) = s13; /* 0x311fe: vstr s13, [r0, #4] */
+    s15 = 0x1.7a95640000000p-2f; /* 0x31202: vldr s15, [pc, #200] */
+    *(float *)(r1 + (0)) = s1; /* 0x31206: vstr s1, [r1] */
+    s16 = -0x1.1d88a80000000p-4f; /* 0x3120a: vldr s16, [pc, #196] */
+    *(float *)(r1 + (4)) = s14; /* 0x3120e: vstr s14, [r1, #4] */
+    s17 = 0x1.0ec6880000000p-4f; /* 0x31212: vldr s17, [pc, #196] */
+    *(float *)(r1 + (8)) = s15; /* 0x31216: vstr s15, [r1, #8] */
+    s18 = 0x1.55daa20000000p+0f; /* 0x3121a: vldr s18, [pc, #192] */
+    *(float *)(r4 + (0)) = s16; /* 0x3121e: vstr s16, [r4] */
+    *(float *)(r4 + (4)) = s17; /* 0x31222: vstr s17, [r4, #4] */
+    s19 = 0x1.7e256e0000000p-1f; /* 0x31226: vldr s19, [pc, #184] */
+    *(float *)(r3 + (0)) = s18; /* 0x3122a: vstr s18, [r3] */
+    s20 = 0x1.319d020000000p+0f; /* 0x3122e: vldr s20, [pc, #180] */
+    *(float *)(r3 + (4)) = s1; /* 0x31232: vstr s1, [r3, #4] */
+    r5 = r4 + (0x8); /* 0x31236: add.w r5, r4, #0x8 */
+    s21 = 0x1.328ba40000000p-1f; /* 0x3123a: vldr s21, [pc, #172] */
+    *(float *)(r3 + (8)) = s19; /* 0x3123e: vstr s19, [r3, #8] */
+    *(float *)(r5 + (0)) = s20; /* 0x31242: vstr s20, [r5] */
+    *(float *)(r5 + (4)) = s21; /* 0x31246: vstr s21, [r5, #4] */
+    return; /* 0x3124e: pop {r4, r5, r6, pc} */
+}
+
+static void process(float *data, uint16_t count, volatile uint16_t *knob,
+                    uint8_t *bypass, uint8_t *on, uint16_t *tap, uint16_t *extra)
+{
+    uintptr_t lr = 0, r0 = (uintptr_t)data, r1 = count, r10 = 0, r11 = 0, r12 = 0, r2 = (uintptr_t)knob, r3 = 0, r4 = 0, r5 = 0, r6 = 0, r7 = 0, r8 = 0, r9 = 0, sp = 0;
+    float s0 = 0, s1 = 0, s10 = 0, s11 = 0, s12 = 0, s13 = 0, s14 = 0, s15 = 0, s16 = 0, s17 = 0, s18 = 0, s19 = 0, s2 = 0, s20 = 0, s21 = 0, s22 = 0, s23 = 0, s24 = 0, s25 = 0, s26 = 0, s27 = 0, s28 = 0, s29 = 0, s3 = 0, s30 = 0, s31 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0, s8 = 0, s9 = 0;
+    int c = 0, fc = 0, fn = 0, fv = 0, fz = 0, n = 0, v = 0, z = 0;
+    _Alignas(8) float scratch[15];
+    sp = (uintptr_t)scratch;
+    r9 = (uintptr_t)((uint8_t *)state + 0); /* 0x312f0: ldr.w r9, [pc, #0x400] */
+    flags_sub(r1, 0x0, &n, &z, &c, &v); r6 = r1 - (0x0); /* 0x312f4: subs r6, r1, #0x0 */
+    r1 = *(uint16_t *)(r2 + (0)); /* 0x312fc: ldrh r1, [r2] */
+    r0 = (uintptr_t)((const uint8_t *)stock_constants + 2048); /* 0x312fe: ldr r0, [pc, #0x3f8] */
+    s16 = 0x0.0p+0f; /* 0x31300: vldr s16, [pc, #1016] */
+    r3 = (uintptr_t)((const uint8_t *)stock_constants + 0); /* 0x31304: ldr r3, [pc, #0x3f8] */
+    r4 = 0x0; /* 0x31306: mov.w r4, #0x0 */
+    r7 = (uintptr_t)on; /* 0x3130a: ldr r7, [sp, #0xb0] */
+    r1 = r3 + ((r1 << 2)); /* 0x3130c: add.w r1, r3, r1, lsl #2 */
+    r3 = (uintptr_t)((const uint8_t *)stock_constants + 1024); /* 0x31310: ldr r3, [pc, #0x3f0] */
+    s0 = *(float *)(r1 + (0)); /* 0x31312: vldr s0, [r1] */
+    *(float *)(r9 + (16)) = s0; /* 0x31316: vstr s0, [r9, #16] */
+    r1 = *(uint16_t *)(r2 + (2)); /* 0x3131a: ldrh r1, [r2, #0x2] */
+    s1 = *(float *)(r0 + (0)); /* 0x3131c: vldr s1, [r0] */
+    s0 = from_bits(r1); /* 0x31320: vmov s0, r1 */
+    s0 = (float)to_bits(s0); /* 0x31324: vcvt.f32.u32 s0, s0 */
+    s0 = (s0 * s1); /* 0x31328: vmul.f32 s0, s0, s1 */
+    *(float *)(r9 + (24)) = s0; /* 0x3132c: vstr s0, [r9, #24] */
+    r1 = *(uint16_t *)(r2 + (4)); /* 0x31330: ldrh r1, [r2, #0x4] */
+    s0 = from_bits(r1); /* 0x31332: vmov s0, r1 */
+    s0 = (float)to_bits(s0); /* 0x31336: vcvt.f32.u32 s0, s0 */
+    s0 = (s0 * s1); /* 0x3133a: vmul.f32 s0, s0, s1 */
+    *(float *)(r9 + (32)) = s0; /* 0x3133e: vstr s0, [r9, #32] */
+    r1 = *(uint16_t *)(r2 + (6)); /* 0x31342: ldrh r1, [r2, #0x6] */
+    r1 = r3 + ((r1 << 2)); /* 0x31344: add.w r1, r3, r1, lsl #2 */
+    s0 = *(float *)(r1 + (0)); /* 0x31348: vldr s0, [r1] */
+    *(float *)(r9 + (40)) = s0; /* 0x3134c: vstr s0, [r9, #40] */
+    r1 = *(uint16_t *)(r2 + (8)); /* 0x31350: ldrh r1, [r2, #0x8] */
+    s0 = from_bits(r1); /* 0x31352: vmov s0, r1 */
+    s0 = (float)to_bits(s0); /* 0x31356: vcvt.f32.u32 s0, s0 */
+    s0 = (s0 * s1); /* 0x3135a: vmul.f32 s0, s0, s1 */
+    *(float *)(r9 + (48)) = s0; /* 0x3135e: vstr s0, [r9, #48] */
+    r1 = *(uint16_t *)(r2 + (10)); /* 0x31362: ldrh r1, [r2, #0xa] */
+    s0 = from_bits(r1); /* 0x31364: vmov s0, r1 */
+    s0 = (float)to_bits(s0); /* 0x31368: vcvt.f32.u32 s0, s0 */
+    s0 = (s0 * s1); /* 0x3136c: vmul.f32 s0, s0, s1 */
+    *(float *)(r9 + (56)) = s0; /* 0x31370: vstr s0, [r9, #56] */
+    if (z || n != v) { return; } /* 0x3137e: pople.w {r4, r5, r6, r7, r8, r9, r10, r11, pc} */
+    s17 = 0x1.a36e2e0000000p-14f; /* 0x31382: vldr s17, [pc, #900] */
+    s19 = 0x1.137a6a0000000p-1f; /* 0x31386: vldr s19, [pc, #900] */
+    s20 = 0x1.1699fe0000000p-1f; /* 0x3138a: vldr s20, [pc, #900] */
+    s21 = -0x1.0dc3160000000p-1f; /* 0x3138e: vldr s21, [pc, #900] */
+    s22 = 0x1.0a92ec0000000p-1f; /* 0x31392: vldr s22, [pc, #900] */
+    s31 = -0x1.137a6a0000000p-1f; /* 0x31396: vldr s31, [pc, #900] */
+    s30 = 0x1.0dc3160000000p-1f; /* 0x3139a: vldr s30, [pc, #900] */
+    s23 = 0x1.df38820000000p+0f; /* 0x3139e: vldr s23, [pc, #900] */
+    s24 = 0x1.f0efba0000000p-10f; /* 0x313a2: vldr s24, [pc, #900] */
+L313a8:
+    s0 = *(float *)(r9 + (20)); /* 0x313a8: vldr s0, [r9, #20] */
+    s5 = *(float *)(r9 + (16)); /* 0x313ac: vldr s5, [r9, #16] */
+    fn = s0 < s5; fz = s0 == s5; fv = (s0 != s0) || (s5 != s5); fc = s0 >= s5 || fv; /* 0x313b0: vcmp.f32 s0, s5 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x313b4: vmrs APSR_nzcv, fpscr */
+    if (z) { goto L313e2; } /* 0x313b8: beq 0x313e2 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x13e2> */
+    fn = s5 < s0; fz = s5 == s0; fv = (s5 != s5) || (s0 != s0); fc = s5 >= s0 || fv; /* 0x313ba: vcmpe.f32 s5, s0 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x313be: vmrs APSR_nzcv, fpscr */
+    if (z || n != v) { goto L313d4; } /* 0x313c2: ble 0x313d4 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x13d4> */
+    s0 = (s0 + s17); /* 0x313c4: vadd.f32 s0, s0, s17 */
+    fn = s0 < s5; fz = s0 == s5; fv = (s0 != s0) || (s5 != s5); fc = s0 >= s5 || fv; /* 0x313c8: vcmpe.f32 s0, s5 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x313cc: vmrs APSR_nzcv, fpscr */
+    if (z || n != v) { goto L313e6; } /* 0x313d0: ble 0x313e6 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x13e6> */
+    goto L313e2; /* 0x313d2: b 0x313e2 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x13e2> */
+L313d4:
+    s0 = (s0 - s17); /* 0x313d4: vsub.f32 s0, s0, s17 */
+    fn = s0 < s5; fz = s0 == s5; fv = (s0 != s0) || (s5 != s5); fc = s0 >= s5 || fv; /* 0x313d8: vcmpe.f32 s0, s5 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x313dc: vmrs APSR_nzcv, fpscr */
+    if (c) { goto L313e6; } /* 0x313e0: bhs 0x313e6 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x13e6> */
+L313e2:
+    s0 = s5; /* 0x313e2: vmov.f32 s0, s5 */
+L313e6:
+    *(float *)(r9 + (20)) = s0; /* 0x313e6: vstr s0, [r9, #20] */
+    s2 = *(float *)(r9 + (36)); /* 0x313ea: vldr s2, [r9, #36] */
+    s3 = *(float *)(r9 + (32)); /* 0x313ee: vldr s3, [r9, #32] */
+    fn = s2 < s3; fz = s2 == s3; fv = (s2 != s2) || (s3 != s3); fc = s2 >= s3 || fv; /* 0x313f2: vcmp.f32 s2, s3 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x313f6: vmrs APSR_nzcv, fpscr */
+    if (z) { goto L31424; } /* 0x313fa: beq 0x31424 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1424> */
+    fn = s3 < s2; fz = s3 == s2; fv = (s3 != s3) || (s2 != s2); fc = s3 >= s2 || fv; /* 0x313fc: vcmpe.f32 s3, s2 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x31400: vmrs APSR_nzcv, fpscr */
+    if (z || n != v) { goto L31416; } /* 0x31404: ble 0x31416 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1416> */
+    s1 = (s2 + s17); /* 0x31406: vadd.f32 s1, s2, s17 */
+    fn = s1 < s3; fz = s1 == s3; fv = (s1 != s1) || (s3 != s3); fc = s1 >= s3 || fv; /* 0x3140a: vcmpe.f32 s1, s3 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x3140e: vmrs APSR_nzcv, fpscr */
+    if (z || n != v) { goto L31428; } /* 0x31412: ble 0x31428 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1428> */
+    goto L31424; /* 0x31414: b 0x31424 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1424> */
+L31416:
+    s1 = (s2 - s17); /* 0x31416: vsub.f32 s1, s2, s17 */
+    fn = s1 < s3; fz = s1 == s3; fv = (s1 != s1) || (s3 != s3); fc = s1 >= s3 || fv; /* 0x3141a: vcmpe.f32 s1, s3 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x3141e: vmrs APSR_nzcv, fpscr */
+    if (c) { goto L31428; } /* 0x31422: bhs 0x31428 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1428> */
+L31424:
+    s1 = s3; /* 0x31424: vmov.f32 s1, s3 */
+L31428:
+    *(float *)(r9 + (36)) = s1; /* 0x31428: vstr s1, [r9, #36] */
+    s2 = *(float *)(r9 + (52)); /* 0x3142c: vldr s2, [r9, #52] */
+    s1 = *(float *)(r9 + (48)); /* 0x31430: vldr s1, [r9, #48] */
+    fn = s2 < s1; fz = s2 == s1; fv = (s2 != s2) || (s1 != s1); fc = s2 >= s1 || fv; /* 0x31434: vcmp.f32 s2, s1 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x31438: vmrs APSR_nzcv, fpscr */
+    if (z) { goto L31466; } /* 0x3143c: beq 0x31466 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1466> */
+    fn = s1 < s2; fz = s1 == s2; fv = (s1 != s1) || (s2 != s2); fc = s1 >= s2 || fv; /* 0x3143e: vcmpe.f32 s1, s2 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x31442: vmrs APSR_nzcv, fpscr */
+    if (z || n != v) { goto L31458; } /* 0x31446: ble 0x31458 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1458> */
+    s4 = (s2 + s17); /* 0x31448: vadd.f32 s4, s2, s17 */
+    fn = s4 < s1; fz = s4 == s1; fv = (s4 != s4) || (s1 != s1); fc = s4 >= s1 || fv; /* 0x3144c: vcmpe.f32 s4, s1 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x31450: vmrs APSR_nzcv, fpscr */
+    if (z || n != v) { goto L3146a; } /* 0x31454: ble 0x3146a <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x146a> */
+    goto L31466; /* 0x31456: b 0x31466 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1466> */
+L31458:
+    s4 = (s2 - s17); /* 0x31458: vsub.f32 s4, s2, s17 */
+    fn = s4 < s1; fz = s4 == s1; fv = (s4 != s4) || (s1 != s1); fc = s4 >= s1 || fv; /* 0x3145c: vcmpe.f32 s4, s1 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x31460: vmrs APSR_nzcv, fpscr */
+    if (c) { goto L3146a; } /* 0x31464: bhs 0x3146a <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x146a> */
+L31466:
+    s4 = s1; /* 0x31466: vmov.f32 s4, s1 */
+L3146a:
+    *(float *)(r9 + (52)) = s4; /* 0x3146a: vstr s4, [r9, #52] */
+    s3 = *(float *)(r9 + (60)); /* 0x3146e: vldr s3, [r9, #60] */
+    s2 = *(float *)(r9 + (56)); /* 0x31472: vldr s2, [r9, #56] */
+    fn = s3 < s2; fz = s3 == s2; fv = (s3 != s3) || (s2 != s2); fc = s3 >= s2 || fv; /* 0x31476: vcmp.f32 s3, s2 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x3147a: vmrs APSR_nzcv, fpscr */
+    if (z) { goto L314a8; } /* 0x3147e: beq 0x314a8 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x14a8> */
+    fn = s2 < s3; fz = s2 == s3; fv = (s2 != s2) || (s3 != s3); fc = s2 >= s3 || fv; /* 0x31480: vcmpe.f32 s2, s3 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x31484: vmrs APSR_nzcv, fpscr */
+    if (z || n != v) { goto L3149a; } /* 0x31488: ble 0x3149a <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x149a> */
+    s3 = (s3 + s17); /* 0x3148a: vadd.f32 s3, s3, s17 */
+    fn = s3 < s2; fz = s3 == s2; fv = (s3 != s3) || (s2 != s2); fc = s3 >= s2 || fv; /* 0x3148e: vcmpe.f32 s3, s2 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x31492: vmrs APSR_nzcv, fpscr */
+    if (z || n != v) { goto L314ac; } /* 0x31496: ble 0x314ac <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x14ac> */
+    goto L314a8; /* 0x31498: b 0x314a8 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x14a8> */
+L3149a:
+    s3 = (s3 - s17); /* 0x3149a: vsub.f32 s3, s3, s17 */
+    fn = s3 < s2; fz = s3 == s2; fv = (s3 != s3) || (s2 != s2); fc = s3 >= s2 || fv; /* 0x3149e: vcmpe.f32 s3, s2 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x314a2: vmrs APSR_nzcv, fpscr */
+    if (c) { goto L314ac; } /* 0x314a6: bhs 0x314ac <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x14ac> */
+L314a8:
+    s3 = s2; /* 0x314a8: vmov.f32 s3, s2 */
+L314ac:
+    *(float *)(r9 + (60)) = s3; /* 0x314ac: vstr s3, [r9, #60] */
+    r0 = *(uint8_t *)(r7 + (0)); /* 0x314b0: ldrb r0, [r7] */
+    flags_sub(r0, 0x0, &n, &z, &c, &v); /* 0x314b2: cmp r0, #0x0 */
+    if (z) { goto L31db0; } /* 0x314b4: beq.w 0x31db0 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1db0> */
+    r0 = (uintptr_t)data; /* 0x314b8: ldr r0, [sp, #0x7c] */
+    fn = s0 < s5; fz = s0 == s5; fv = (s0 != s0) || (s5 != s5); fc = s0 >= s5 || fv; /* 0x314ba: vcmp.f32 s0, s5 */
+    r5 = r0 + ((r4 << 2)); /* 0x314be: add.w r5, r0, r4, lsl #2 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x314c2: vmrs APSR_nzcv, fpscr */
+    s18 = *(float *)(r5 + (0)); /* 0x314c6: vldr s18, [r5] */
+    if (z) { goto L3157c; } /* 0x314ca: beq 0x3157c <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x157c> */
+    r0 = to_bits(s0); /* 0x314cc: vmov r0, s0 */
+    r1 = 0x3e99999au; /* 0x314d0: ldr r1, [pc, #0x258] */
+    flags_sub(r1, r0, &n, &z, &c, &v); /* 0x314d2: cmp r1, r0 */
+    if (!z && n == v) { s0 = 0x1.3333340000000p-2f; } /* 0x314d6: vldrgt s0, [pc, #600] */
+    s5 = (s0 * s0); /* 0x314da: vmul.f32 s5, s0, s0 */
+    s8 = -0x1.df1bce0000000p+0f; /* 0x314de: vldr s8, [pc, #596] */
+    s7 = 0x1.8818760000000p-1f; /* 0x314e2: vldr s7, [pc, #596] */
+    s6 = 0x1.b0f9680000000p-4f; /* 0x314e6: vldr s6, [pc, #596] */
+    s12 = 0x1.fd50720000000p-1f; /* 0x314ea: vldr s12, [pc, #596] */
+    s26 = 0x1.8ac8020000000p-1f; /* 0x314ee: vldr s26, [pc, #596] */
+    s28 = 0x1.b2c45e0000000p-4f; /* 0x314f2: vldr s28, [pc, #596] */
+    s9 = 0x1.1678ce0000000p-1f; /* 0x314f6: vldr s9, [pc, #596] */
+    s11 = 0x1.0ab41c0000000p-1f; /* 0x314fa: vldr s11, [pc, #596] */
+    s13 = 0x1.0eb0a80000000p-6f; /* 0x314fe: vldr s13, [pc, #596] */
+    s27 = 0x1.0863460000000p-6f; /* 0x31502: vldr s27, [pc, #596] */
+    s29 = 0x1.8c19b20000000p-10f; /* 0x31506: vldr s29, [pc, #596] */
+    s25 = (s5 * s6); /* 0x3150a: vmul.f32 s25, s5, s6 */
+    s14 = (s5 * s8); /* 0x3150e: vmul.f32 s14, s5, s8 */
+    s15 = (s5 * s7); /* 0x31512: vmul.f32 s15, s5, s7 */
+    s6 = (s5 * s19); /* 0x31516: vmul.f32 s6, s5, s19 */
+    s7 = (s5 * s21); /* 0x3151a: vmul.f32 s7, s5, s21 */
+    s8 = (s5 * s31); /* 0x3151e: vmul.f32 s8, s5, s31 */
+    s10 = (s5 * s30); /* 0x31522: vmul.f32 s10, s5, s30 */
+    s5 = s5 - (s0 * s12); /* 0x31526: vmls.f32 s5, s0, s12 */
+    s6 = s6 - (s0 * s20); /* 0x3152a: vmls.f32 s6, s0, s20 */
+    s14 = s14 + (s0 * s23); /* 0x3152e: vmla.f32 s14, s0, s23 */
+    s7 = s7 + (s0 * s22); /* 0x31532: vmla.f32 s7, s0, s22 */
+    r0 = (uintptr_t)((uint8_t *)state + 156); /* 0x31536: ldr r0, [pc, #0x228] */
+    s15 = s15 - (s0 * s26); /* 0x31538: vmls.f32 s15, s0, s26 */
+    s8 = s8 + (s0 * s9); /* 0x3153c: vmla.f32 s8, s0, s9 */
+    s25 = s25 - (s0 * s28); /* 0x31540: vmls.f32 s25, s0, s28 */
+    s10 = s10 - (s0 * s11); /* 0x31544: vmls.f32 s10, s0, s11 */
+    *(float *)(r0 + (0)) = s6; /* 0x31548: vstr s6, [r0] */
+    s0 = (s5 - s13); /* 0x3154c: vsub.f32 s0, s5, s13 */
+    *(float *)(r0 + (4)) = s7; /* 0x31550: vstr s7, [r0, #4] */
+    s5 = (s14 - s24); /* 0x31554: vsub.f32 s5, s14, s24 */
+    *(float *)(r0 + (8)) = s8; /* 0x31558: vstr s8, [r0, #8] */
+    r1 = r0 + (0x10); /* 0x3155c: add.w r1, r0, #0x10 */
+    s9 = (s15 + s27); /* 0x31560: vadd.f32 s9, s15, s27 */
+    *(float *)(r0 + (12)) = s10; /* 0x31564: vstr s10, [r0, #12] */
+    s11 = (s25 + s29); /* 0x31568: vadd.f32 s11, s25, s29 */
+    *(float *)(r1 + (0)) = s0; /* 0x3156c: vstr s0, [r1] */
+    *(float *)(r1 + (4)) = s5; /* 0x31570: vstr s5, [r1, #4] */
+    *(float *)(r1 + (8)) = s9; /* 0x31574: vstr s9, [r1, #8] */
+    *(float *)(r1 + (12)) = s11; /* 0x31578: vstr s11, [r1, #12] */
+L3157c:
+    fn = s3 < s2; fz = s3 == s2; fv = (s3 != s3) || (s2 != s2); fc = s3 >= s2 || fv; /* 0x3157c: vcmp.f32 s3, s2 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x31580: vmrs APSR_nzcv, fpscr */
+    if (!z) { goto L315a2; } /* 0x31584: bne 0x315a2 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x15a2> */
+    s0 = *(float *)(r9 + (44)); /* 0x31586: vldr s0, [r9, #44] */
+    s2 = *(float *)(r9 + (40)); /* 0x3158a: vldr s2, [r9, #40] */
+    fn = s0 < s2; fz = s0 == s2; fv = (s0 != s0) || (s2 != s2); fc = s0 >= s2 || fv; /* 0x3158e: vcmp.f32 s0, s2 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x31592: vmrs APSR_nzcv, fpscr */
+    if (z) { fn = s4 < s1; fz = s4 == s1; fv = (s4 != s4) || (s1 != s1); fc = s4 >= s1 || fv; } /* 0x31598: vcmpeq.f32 s4, s1 */
+    if (z) { n = fn; z = fz; c = fc; v = fv; } /* 0x3159c: vmrseq APSR_nzcv, fpscr */
+    if (z) { goto L315ae; } /* 0x315a0: beq 0x315ae <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x15ae> */
+L315a2:
+    s0 = *(float *)(r9 + (40)); /* 0x315a2: vldr s0, [r9, #40] */
+    *(float *)(r9 + (44)) = s0; /* 0x315a6: vstr s0, [r9, #44] */
+    update_tone(); /* 0x315aa: bl 0x31ddc <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1ddc> */
+L315ae:
+    s1 = *(float *)(r9 + (28)); /* 0x315ae: vldr s1, [r9, #28] */
+    s0 = *(float *)(r9 + (24)); /* 0x315b2: vldr s0, [r9, #24] */
+    fn = s1 < s0; fz = s1 == s0; fv = (s1 != s1) || (s0 != s0); fc = s1 >= s0 || fv; /* 0x315b6: vcmp.f32 s1, s0 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x315ba: vmrs APSR_nzcv, fpscr */
+    if (!z) { *(float *)(r9 + (28)) = s0; } /* 0x315c0: vstrne s0, [r9, #28] */
+    if (!z) { update_presence(); } /* 0x315c4: blne 0x32164 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x2164> */
+    r0 = (uintptr_t)((uint8_t *)state + 132); /* 0x315c8: ldr r0, [pc, #0x198] */
+    *(float *)(r0 + (0)) = s18; /* 0x315ca: vstr s18, [r0] */
+    flags_add(r0, 0x38, &n, &z, &c, &v); r0 = r0 + (0x38); /* 0x315ce: adds r0, #0x38 */
+    lr = r0 - (0x44); /* 0x315d0: sub.w lr, r0, #0x44 */
+    r1 = r0 - (0x20); /* 0x315d4: sub.w r1, r0, #0x20 */
+    s0 = *(float *)(lr + (0)); /* 0x315d8: vldr s0, [lr] */
+    s8 = *(float *)(lr + (4)); /* 0x315dc: vldr s8, [lr, #4] */
+    lr = r0 - (0x38); /* 0x315e0: sub.w lr, r0, #0x38 */
+    s0 = (s18 * s0); /* 0x315e4: vmul.f32 s0, s18, s0 */
+    s2 = *(float *)(lr + (4)); /* 0x315e8: vldr s2, [lr, #4] */
+    s6 = *(float *)(lr + (8)); /* 0x315ec: vldr s6, [lr, #8] */
+    lr = r0 - (0x44); /* 0x315f0: sub.w lr, r0, #0x44 */
+    s0 = s0 + (s2 * s8); /* 0x315f4: vmla.f32 s0, s2, s8 */
+    s7 = *(float *)(lr + (8)); /* 0x315f8: vldr s7, [lr, #8] */
+    lr = (uintptr_t)((uint8_t *)state + 64); /* 0x315fc: ldr.w lr, [pc, #0x168] */
+    r2 = r0 + (0x10); /* 0x31600: add.w r2, r0, #0x10 */
+    r8 = r0 - (0x10); /* 0x31604: sub.w r8, r0, #0x10 */
+    r3 = r0 + (0x38); /* 0x31608: add.w r3, r0, #0x38 */
+    s5 = *(float *)(lr + (0)); /* 0x3160c: vldr s5, [lr] */
+    s0 = s0 + (s6 * s7); /* 0x31610: vmla.f32 s0, s6, s7 */
+    lr = r0 - (0x2c); /* 0x31614: sub.w lr, r0, #0x2c */
+    r10 = r0 + (0x20); /* 0x31618: add.w r10, r0, #0x20 */
+    s1 = *(float *)(lr + (4)); /* 0x3161c: vldr s1, [lr, #4] */
+    s4 = *(float *)(lr + (8)); /* 0x31620: vldr s4, [lr, #8] */
+    lr = (uintptr_t)((uint8_t *)state + 64); /* 0x31624: ldr.w lr, [pc, #0x140] */
+    r12 = r0 + (0x44); /* 0x31628: add.w r12, r0, #0x44 */
+    s0 = s0 - (s1 * s5); /* 0x3162c: vmls.f32 s0, s1, s5 */
+    r11 = r0 + (0x2c); /* 0x31630: add.w r11, r0, #0x2c */
+    s3 = *(float *)(lr + (4)); /* 0x31634: vldr s3, [lr, #4] */
+    lr = r0 - (0x2c); /* 0x31638: sub.w lr, r0, #0x2c */
+    s0 = s0 - (s4 * s3); /* 0x3163c: vmls.f32 s0, s4, s3 */
+    *(float *)(lr + (0)) = s0; /* 0x31640: vstr s0, [lr] */
+    lr = r0 - (0x38); /* 0x31644: sub.w lr, r0, #0x38 */
+    *(float *)(lr + (8)) = s2; /* 0x31648: vstr s2, [lr, #8] */
+    *(float *)(lr + (4)) = s18; /* 0x3164c: vstr s18, [lr, #4] */
+    lr = r0 - (0x2c); /* 0x31650: sub.w lr, r0, #0x2c */
+    *(float *)(lr + (8)) = s1; /* 0x31654: vstr s1, [lr, #8] */
+    *(float *)(lr + (4)) = s0; /* 0x31658: vstr s0, [lr, #4] */
+    s1 = *(float *)(r9 + (20)); /* 0x3165c: vldr s1, [r9, #20] */
+    s5 = (s0 * s1); /* 0x31660: vmul.f32 s5, s0, s1 */
+    *(float *)(r0 + (0)) = s5; /* 0x31664: vstr s5, [r0] */
+    s1 = *(float *)(r1 + (0)); /* 0x31668: vldr s1, [r1] */
+    s14 = *(float *)(r1 + (4)); /* 0x3166c: vldr s14, [r1, #4] */
+    s4 = *(float *)(r0 + (4)); /* 0x31670: vldr s4, [r0, #4] */
+    s1 = (s5 * s1); /* 0x31674: vmul.f32 s1, s5, s1 */
+    s13 = *(float *)(r1 + (8)); /* 0x31678: vldr s13, [r1, #8] */
+    s6 = *(float *)(r0 + (8)); /* 0x3167c: vldr s6, [r0, #8] */
+    s12 = *(float *)(r1 + (12)); /* 0x31680: vldr s12, [r1, #12] */
+    s1 = s1 + (s4 * s14); /* 0x31684: vmla.f32 s1, s4, s14 */
+    s11 = *(float *)(r0 + (12)); /* 0x31688: vldr s11, [r0, #12] */
+    s10 = *(float *)(r8 + (4)); /* 0x3168c: vldr s10, [r8, #4] */
+    s3 = *(float *)(r2 + (4)); /* 0x31690: vldr s3, [r2, #4] */
+    s9 = *(float *)(r8 + (8)); /* 0x31694: vldr s9, [r8, #8] */
+    s0 = *(float *)(r2 + (8)); /* 0x31698: vldr s0, [r2, #8] */
+    s1 = s1 + (s6 * s13); /* 0x3169c: vmla.f32 s1, s6, s13 */
+    s2 = *(float *)(r2 + (12)); /* 0x316a0: vldr s2, [r2, #12] */
+    s8 = *(float *)(r8 + (12)); /* 0x316a4: vldr s8, [r8, #12] */
+    s7 = *(float *)(r8 + (0)); /* 0x316a8: vldr s7, [r8] */
+    s1 = s1 + (s11 * s12); /* 0x316ac: vmla.f32 s1, s11, s12 */
+    s1 = s1 - (s3 * s10); /* 0x316b0: vmls.f32 s1, s3, s10 */
+    s1 = s1 - (s0 * s9); /* 0x316b4: vmls.f32 s1, s0, s9 */
+    s1 = s1 - (s2 * s8); /* 0x316b8: vmls.f32 s1, s2, s8 */
+    s2 = (s1 / s7); /* 0x316bc: vdiv.f32 s2, s1, s7 */
+    *(float *)(r2 + (0)) = s2; /* 0x316c0: vstr s2, [r2] */
+    *(float *)(r0 + (12)) = s6; /* 0x316c4: vstr s6, [r0, #12] */
+    *(float *)(r0 + (8)) = s4; /* 0x316c8: vstr s4, [r0, #8] */
+    *(float *)(r0 + (4)) = s5; /* 0x316cc: vstr s5, [r0, #4] */
+    *(float *)(r2 + (12)) = s0; /* 0x316d0: vstr s0, [r2, #12] */
+    *(float *)(r2 + (8)) = s3; /* 0x316d4: vstr s3, [r2, #8] */
+    *(float *)(r2 + (4)) = s2; /* 0x316d8: vstr s2, [r2, #4] */
+    *(float *)(r3 + (0)) = s2; /* 0x316dc: vstr s2, [r3] */
+    s0 = *(float *)(r10 + (0)); /* 0x316e0: vldr s0, [r10] */
+    s10 = *(float *)(r10 + (4)); /* 0x316e4: vldr s10, [r10, #4] */
+    s1 = *(float *)(r3 + (4)); /* 0x316e8: vldr s1, [r3, #4] */
+    s8 = *(float *)(r10 + (8)); /* 0x316ec: vldr s8, [r10, #8] */
+    goto L3176c; /* 0x316f0: b 0x3176c <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x176c> */
+L3176c:
+    s0 = (s2 * s0); /* 0x3176c: vmul.f32 s0, s2, s0 */
+    s7 = *(float *)(r3 + (8)); /* 0x31770: vldr s7, [r3, #8] */
+    s9 = *(float *)(r11 + (4)); /* 0x31774: vldr s9, [r11, #4] */
+    s3 = *(float *)(r12 + (4)); /* 0x31778: vldr s3, [r12, #4] */
+    s0 = s0 + (s1 * s10); /* 0x3177c: vmla.f32 s0, s1, s10 */
+    s5 = *(float *)(r12 + (8)); /* 0x31780: vldr s5, [r12, #8] */
+    s6 = *(float *)(r11 + (8)); /* 0x31784: vldr s6, [r11, #8] */
+    s4 = *(float *)(r11 + (0)); /* 0x31788: vldr s4, [r11] */
+    r8 = 0xc1a00000u; /* 0x3178c: ldr.w r8, [pc, #0x438] */
+    r0 = 0x0; z = r0 == 0; n = (int32_t)r0 < 0; /* 0x31790: movs r0, #0x0 */
+    s25 = 3.000000e+00f; /* 0x31792: vmov.f32 s25, #3.000000e+00 */
+    s0 = s0 + (s7 * s8); /* 0x31796: vmla.f32 s0, s7, s8 */
+    s27 = 2.000000e+00f; /* 0x3179a: vmov.f32 s27, #2.000000e+00 */
+    r2 = sp + (0x28); /* 0x3179e: add r2, sp, #0x28 */
+    s0 = s0 - (s3 * s9); /* 0x317a0: vmls.f32 s0, s3, s9 */
+    s0 = s0 - (s5 * s6); /* 0x317a4: vmls.f32 s0, s5, s6 */
+    s28 = (s0 / s4); /* 0x317a8: vdiv.f32 s28, s0, s4 */
+    s4 = -1.500000e+00f; /* 0x317ac: vmov.f32 s4, #-1.500000e+00 */
+    *(float *)(r12 + (0)) = s28; /* 0x317b0: vstr s28, [r12] */
+    *(float *)(r3 + (8)) = s1; /* 0x317b4: vstr s1, [r3, #8] */
+    *(float *)(r3 + (4)) = s2; /* 0x317b8: vstr s2, [r3, #4] */
+    *(float *)(r12 + (8)) = s3; /* 0x317bc: vstr s3, [r12, #8] */
+    *(float *)(r12 + (4)) = s28; /* 0x317c0: vstr s28, [r12, #4] */
+    *(float *)(r9 + (0)) = s28; /* 0x317c4: vstr s28, [r9] */
+    r3 = 0x41a00000u; /* 0x317c8: ldr r3, [pc, #0x3f8] */
+    r12 = sp + (0x8); /* 0x317ca: add.w r12, sp, #0x8 */
+    s0 = *(float *)(r9 + (4)); /* 0x317ce: vldr s0, [r9, #4] */
+    s2 = 2.000000e+01f; /* 0x317d2: vmov.f32 s2, #2.000000e+01 */
+    s3 = -2.000000e+01f; /* 0x317d6: vmov.f32 s3, #-2.000000e+01 */
+    s26 = 0x1.0000000000000p-10f; /* 0x317da: vldr s26, [pc, #1008] */
+    s5 = (s28 - s0); /* 0x317de: vsub.f32 s5, s28, s0 */
+    s6 = s0; /* 0x317e2: vmov.f32 s6, s0 */
+    *(float *)(sp + (40)) = s0; /* 0x317e6: vstr s0, [sp, #40] */
+    s18 = 1.000000e+00f; /* 0x317ea: vmov.f32 s18, #1.000000e+00 */
+    s1 = (s5 / s25); /* 0x317ee: vdiv.f32 s1, s5, s25 */
+    s5 = s0; /* 0x317f2: vmov.f32 s5, s0 */
+    s5 = s5 + (s1 * s27); /* 0x317f6: vmla.f32 s5, s1, s27 */
+    s6 = s6 + (s1 * s25); /* 0x317fa: vmla.f32 s6, s1, s25 */
+    s0 = (s0 + s1); /* 0x317fe: vadd.f32 s0, s0, s1 */
+    *(float *)(sp + (44)) = s0; /* 0x31802: vstr s0, [sp, #44] */
+    *(float *)(sp + (48)) = s5; /* 0x31806: vstr s5, [sp, #48] */
+    *(float *)(sp + (52)) = s6; /* 0x3180a: vstr s6, [sp, #52] */
+L31810:
+    r1 = r2 + ((r0 << 2)); /* 0x31810: add.w r1, r2, r0, lsl #2 */
+    s0 = *(float *)(r1 + (0)); /* 0x31814: vldr s0, [r1] */
+    r1 = to_bits(s0); /* 0x31818: vmov r1, s0 */
+    fn = s16 < s0; fz = s16 == s0; fv = (s16 != s16) || (s0 != s0); fc = s16 >= s0 || fv; /* 0x3181c: vcmpe.f32 s16, s0 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x31820: vmrs APSR_nzcv, fpscr */
+    s1 = -s0; /* 0x31824: vneg.f32 s1, s0 */
+    s1 = (!z && n == v) ? s1 : s0; /* 0x31828: vselgt.f32 s1, s1, s0 */
+    flags_sub(r1, r3, &n, &z, &c, &v); /* 0x3182c: cmp r1, r3 */
+    if (n == v) { r1 = r12 + ((r0 << 2)); } /* 0x31830: addge.w r1, r12, r0, lsl #2 */
+    if (n == v) { *(float *)(r1 + (0)) = s2; } /* 0x31834: vstrge s2, [r1] */
+    if (n == v) { goto L3189e; } /* 0x31838: bge 0x3189e <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x189e> */
+    r1 = to_bits(s0); /* 0x3183a: vmov r1, s0 */
+    flags_sub(r1, r8, &n, &z, &c, &v); /* 0x3183e: cmp r1, r8 */
+    if (c) { r1 = r12 + ((r0 << 2)); } /* 0x31842: addhs.w r1, r12, r0, lsl #2 */
+    if (c) { *(float *)(r1 + (0)) = s3; } /* 0x31846: vstrhs s3, [r1] */
+    if (c) { goto L3189e; } /* 0x3184a: bhs 0x3189e <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x189e> */
+    fn = s0 < 0.0f; fz = s0 == 0.0f; fv = (s0 != s0) || (0.0f != 0.0f); fc = s0 >= 0.0f || fv; /* 0x3184c: vcmpe.f32 s0, #0 */
+    r1 = r12 + ((r0 << 2)); /* 0x31850: add.w r1, r12, r0, lsl #2 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x31854: vmrs APSR_nzcv, fpscr */
+    s0 = (s1 * s4); /* 0x31858: vmul.f32 s0, s1, s4 */
+    s5 = s18; /* 0x3185c: vmov.f32 s5, s18 */
+    s5 = s5 + (s0 * s26); /* 0x31860: vmla.f32 s5, s0, s26 */
+    s0 = (s5 * s5); /* 0x31864: vmul.f32 s0, s5, s5 */
+    s0 = (s0 * s0); /* 0x31868: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x3186c: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31870: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31874: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31878: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x3187c: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31880: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31884: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31888: vmul.f32 s0, s0, s0 */
+    s0 = (s18 - s0); /* 0x3188c: vsub.f32 s0, s18, s0 */
+    if (!z && n == v) { s0 = (s0 * s2); } /* 0x31892: vmulgt.f32 s0, s0, s2 */
+    if (z || n != v) { s0 = (s0 * s3); } /* 0x31896: vmulle.f32 s0, s0, s3 */
+    *(float *)(r1 + (0)) = s0; /* 0x3189a: vstr s0, [r1] */
+L3189e:
+    flags_add(r0, 0x1, &n, &z, &c, &v); r0 = r0 + (0x1); /* 0x3189e: adds r0, r0, #0x1 */
+    flags_sub(r0, 0x4, &n, &z, &c, &v); /* 0x318a0: cmp r0, #0x4 */
+    if (n != v) { goto L31810; } /* 0x318a2: blt 0x31810 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1810> */
+    r1 = (uintptr_t)((uint8_t *)state + 548); /* 0x318a4: ldr r1, [pc, #0x328] */
+    r2 = 0x90; z = r2 == 0; n = (int32_t)r2 < 0; /* 0x318a6: movs r2, #0x90 */
+    s29 = s16; /* 0x318a8: vmov.f32 s29, s16 */
+    r10 = r1; /* 0x318ac: mov r10, r1 */
+    r0 = r10 + (0x10); /* 0x318ae: add.w r0, r10, #0x10 */
+    memmove((void *)r0, (const void *)r1, r2); /* 0x318b2: bl 0x300b2 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0xb2> */
+    s0 = *(float *)(sp + (8)); /* 0x318b6: vldr s0, [sp, #8] */
+    r8 = (uintptr_t)((const uint8_t *)stock_constants + 2052); /* 0x318ba: ldr.w r8, [pc, #0x318] */
+    r0 = 0x27; z = r0 == 0; n = (int32_t)r0 < 0; /* 0x318be: movs r0, #0x27 */
+    *(float *)(r10 + (12)) = s0; /* 0x318c0: vstr s0, [r10, #12] */
+    s0 = *(float *)(sp + (12)); /* 0x318c4: vldr s0, [sp, #12] */
+    *(float *)(r10 + (8)) = s0; /* 0x318c8: vstr s0, [r10, #8] */
+    s0 = *(float *)(sp + (16)); /* 0x318cc: vldr s0, [sp, #16] */
+    *(float *)(r10 + (4)) = s0; /* 0x318d0: vstr s0, [r10, #4] */
+    s0 = *(float *)(sp + (20)); /* 0x318d4: vldr s0, [sp, #20] */
+    *(float *)(r10 + (0)) = s0; /* 0x318d8: vstr s0, [r10] */
+L318dc:
+    r2 = r10 + ((r0 << 2)); /* 0x318dc: add.w r2, r10, r0, lsl #2 */
+    r1 = r8 + ((r0 << 2)); /* 0x318e0: add.w r1, r8, r0, lsl #2 */
+    s3 = *(float *)(r2 + (0)); /* 0x318e4: vldr s3, [r2] */
+    s2 = *(float *)(r1 + (0)); /* 0x318e8: vldr s2, [r1] */
+    s1 = *(float *)(r2 + (-4)); /* 0x318ec: vldr s1, [r2, #-4] */
+    s0 = *(float *)(r1 + (-4)); /* 0x318f0: vldr s0, [r1, #-4] */
+    s29 = s29 + (s2 * s3); /* 0x318f4: vmla.f32 s29, s2, s3 */
+    flags_sub(r0, 0x2, &n, &z, &c, &v); r0 = r0 - (0x2); /* 0x318f8: subs r0, r0, #0x2 */
+    flags_sub(r0, 0xffffffff, &n, &z, &c, &v); /* 0x318fa: cmp.w r0, #0xffffffff */
+    s29 = s29 + (s0 * s1); /* 0x318fe: vmla.f32 s29, s0, s1 */
+    if (!z && n == v) { goto L318dc; } /* 0x31902: bgt 0x318dc <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x18dc> */
+    s0 = 0x1.99999a0000000p-4f; /* 0x31904: vldr s0, [pc, #720] */
+    r1 = (uintptr_t)((uint8_t *)state + 300); /* 0x31908: ldr r1, [pc, #0x2d0] */
+    r3 = r1 - (0x20); /* 0x3190a: sub.w r3, r1, #0x20 */
+    r2 = r1 + (0x10); /* 0x3190e: add.w r2, r1, #0x10 */
+    r0 = r1 - (0x10); /* 0x31912: sub.w r0, r1, #0x10 */
+    s15 = 0x1.99999a0000000p-1f; /* 0x31916: vldr s15, [pc, #712] */
+    s1 = (s29 * s0); /* 0x3191a: vmul.f32 s1, s29, s0 */
+    *(float *)(r9 + (4)) = s28; /* 0x3191e: vstr s28, [r9, #4] */
+    r12 = sp + (0x10); /* 0x31922: add.w r12, sp, #0x10 */
+    *(float *)(r1 + (0)) = s1; /* 0x31926: vstr s1, [r1] */
+    s0 = *(float *)(r3 + (0)); /* 0x3192a: vldr s0, [r3] */
+    s6 = *(float *)(r3 + (4)); /* 0x3192e: vldr s6, [r3, #4] */
+    s2 = *(float *)(r1 + (4)); /* 0x31932: vldr s2, [r1, #4] */
+    s0 = (s1 * s0); /* 0x31936: vmul.f32 s0, s1, s0 */
+    s7 = *(float *)(r3 + (8)); /* 0x3193a: vldr s7, [r3, #8] */
+    s3 = *(float *)(r1 + (8)); /* 0x3193e: vldr s3, [r1, #8] */
+    s9 = *(float *)(r3 + (12)); /* 0x31942: vldr s9, [r3, #12] */
+    s0 = s0 + (s2 * s6); /* 0x31946: vmla.f32 s0, s2, s6 */
+    s8 = *(float *)(r1 + (12)); /* 0x3194a: vldr s8, [r1, #12] */
+    s10 = *(float *)(r0 + (4)); /* 0x3194e: vldr s10, [r0, #4] */
+    s4 = *(float *)(r2 + (4)); /* 0x31952: vldr s4, [r2, #4] */
+    s11 = *(float *)(r0 + (8)); /* 0x31956: vldr s11, [r0, #8] */
+    s5 = *(float *)(r2 + (8)); /* 0x3195a: vldr s5, [r2, #8] */
+    s0 = s0 + (s3 * s7); /* 0x3195e: vmla.f32 s0, s3, s7 */
+    s12 = *(float *)(r2 + (12)); /* 0x31962: vldr s12, [r2, #12] */
+    s13 = *(float *)(r0 + (12)); /* 0x31966: vldr s13, [r0, #12] */
+    s14 = *(float *)(r0 + (0)); /* 0x3196a: vldr s14, [r0] */
+    r0 = 0x0; z = r0 == 0; n = (int32_t)r0 < 0; /* 0x3196e: movs r0, #0x0 */
+    r3 = sp + (0x28); /* 0x31970: add r3, sp, #0x28 */
+    s0 = s0 + (s8 * s9); /* 0x31972: vmla.f32 s0, s8, s9 */
+    s0 = s0 - (s4 * s10); /* 0x31976: vmls.f32 s0, s4, s10 */
+    s0 = s0 - (s5 * s11); /* 0x3197a: vmls.f32 s0, s5, s11 */
+    s0 = s0 - (s12 * s13); /* 0x3197e: vmls.f32 s0, s12, s13 */
+    s6 = (s0 / s14); /* 0x31982: vdiv.f32 s6, s0, s14 */
+    *(float *)(r2 + (0)) = s6; /* 0x31986: vstr s6, [r2] */
+    *(float *)(r1 + (12)) = s3; /* 0x3198a: vstr s3, [r1, #12] */
+    *(float *)(r1 + (8)) = s2; /* 0x3198e: vstr s2, [r1, #8] */
+    *(float *)(r1 + (4)) = s1; /* 0x31992: vstr s1, [r1, #4] */
+    *(float *)(r2 + (12)) = s5; /* 0x31996: vstr s5, [r2, #12] */
+    *(float *)(r2 + (8)) = s4; /* 0x3199a: vstr s4, [r2, #8] */
+    *(float *)(r2 + (4)) = s6; /* 0x3199e: vstr s6, [r2, #4] */
+    s0 = (s6 * s15); /* 0x319a2: vmul.f32 s0, s6, s15 */
+    s1 = *(float *)(r9 + (36)); /* 0x319a6: vldr s1, [r9, #36] */
+    r2 = 0x40400000u; /* 0x319aa: ldr r2, [pc, #0x238] */
+    s2 = -3.000000e+00f; /* 0x319ac: vmov.f32 s2, #-3.000000e+00 */
+    s28 = (s0 * s1); /* 0x319b0: vmul.f32 s28, s0, s1 */
+    s3 = -4.000000e+00f; /* 0x319b4: vmov.f32 s3, #-4.000000e+00 */
+    *(float *)(r9 + (8)) = s28; /* 0x319b8: vstr s28, [r9, #8] */
+    s0 = *(float *)(r9 + (12)); /* 0x319bc: vldr s0, [r9, #12] */
+    *(float *)(sp + (40)) = s0; /* 0x319c0: vstr s0, [sp, #40] */
+    s4 = (s28 - s0); /* 0x319c4: vsub.f32 s4, s28, s0 */
+    s5 = s0; /* 0x319c8: vmov.f32 s5, s0 */
+    s1 = (s4 / s25); /* 0x319cc: vdiv.f32 s1, s4, s25 */
+    s4 = s0; /* 0x319d0: vmov.f32 s4, s0 */
+    s4 = s4 + (s1 * s27); /* 0x319d4: vmla.f32 s4, s1, s27 */
+    s5 = s5 + (s1 * s25); /* 0x319d8: vmla.f32 s5, s1, s25 */
+    s0 = (s0 + s1); /* 0x319dc: vadd.f32 s0, s0, s1 */
+    *(float *)(sp + (44)) = s0; /* 0x319e0: vstr s0, [sp, #44] */
+    *(float *)(sp + (48)) = s4; /* 0x319e4: vstr s4, [sp, #48] */
+    *(float *)(sp + (52)) = s5; /* 0x319e8: vstr s5, [sp, #52] */
+L319ec:
+    r1 = r3 + ((r0 << 2)); /* 0x319ec: add.w r1, r3, r0, lsl #2 */
+    s0 = *(float *)(r1 + (0)); /* 0x319f0: vldr s0, [r1] */
+    r1 = to_bits(s0); /* 0x319f4: vmov r1, s0 */
+    fn = s16 < s0; fz = s16 == s0; fv = (s16 != s16) || (s0 != s0); fc = s16 >= s0 || fv; /* 0x319f8: vcmpe.f32 s16, s0 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x319fc: vmrs APSR_nzcv, fpscr */
+    s1 = -s0; /* 0x31a00: vneg.f32 s1, s0 */
+    s1 = (!z && n == v) ? s1 : s0; /* 0x31a04: vselgt.f32 s1, s1, s0 */
+    flags_sub(r1, r2, &n, &z, &c, &v); /* 0x31a08: cmp r1, r2 */
+    if (n == v) { r1 = r12 + ((r0 << 2)); } /* 0x31a0c: addge.w r1, r12, r0, lsl #2 */
+    if (n == v) { *(float *)(r1 + (0)) = s25; } /* 0x31a10: vstrge s25, [r1] */
+    if (n == v) { goto L31ab6; } /* 0x31a14: bge 0x31ab6 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1ab6> */
+    r1 = to_bits(s0); /* 0x31a16: vmov r1, s0 */
+    flags_add(r1, 0x3fc00000, &n, &z, &c, &v); /* 0x31a1a: cmn.w r1, #0x3fc00000 */
+    if (c) { r1 = r12 + ((r0 << 2)); } /* 0x31a20: addhs.w r1, r12, r0, lsl #2 */
+    if (c) { *(float *)(r1 + (0)) = s2; } /* 0x31a24: vstrhs s2, [r1] */
+    if (c) { goto L31ab6; } /* 0x31a28: bhs 0x31ab6 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1ab6> */
+    fn = s0 < 0.0f; fz = s0 == 0.0f; fv = (s0 != s0) || (0.0f != 0.0f); fc = s0 >= 0.0f || fv; /* 0x31a2a: vcmpe.f32 s0, #0 */
+    r1 = r12 + ((r0 << 2)); /* 0x31a2e: add.w r1, r12, r0, lsl #2 */
+    n = fn; z = fz; c = fc; v = fv; /* 0x31a32: vmrs APSR_nzcv, fpscr */
+    if (z || n != v) { goto L31a76; } /* 0x31a36: ble 0x31a76 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1a76> */
+    s1 = (s1 * s3); /* 0x31a38: vmul.f32 s1, s1, s3 */
+    s0 = s18; /* 0x31a3c: vmov.f32 s0, s18 */
+    s0 = s0 + (s1 * s26); /* 0x31a40: vmla.f32 s0, s1, s26 */
+    s0 = (s0 * s0); /* 0x31a44: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31a48: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31a4c: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31a50: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31a54: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31a58: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31a5c: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31a60: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31a64: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31a68: vmul.f32 s0, s0, s0 */
+    s0 = (s18 - s0); /* 0x31a6c: vsub.f32 s0, s18, s0 */
+    s0 = (s0 * s25); /* 0x31a70: vmul.f32 s0, s0, s25 */
+    goto L31ab2; /* 0x31a74: b 0x31ab2 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1ab2> */
+L31a76:
+    s0 = (s1 * s3); /* 0x31a76: vmul.f32 s0, s1, s3 */
+    s4 = s18; /* 0x31a7a: vmov.f32 s4, s18 */
+    s4 = s4 + (s0 * s26); /* 0x31a7e: vmla.f32 s4, s0, s26 */
+    s0 = (s4 * s4); /* 0x31a82: vmul.f32 s0, s4, s4 */
+    s0 = (s0 * s0); /* 0x31a86: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31a8a: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31a8e: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31a92: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31a96: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31a9a: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31a9e: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31aa2: vmul.f32 s0, s0, s0 */
+    s0 = (s0 * s0); /* 0x31aa6: vmul.f32 s0, s0, s0 */
+    s0 = (s18 - s0); /* 0x31aaa: vsub.f32 s0, s18, s0 */
+    s0 = (s0 * s2); /* 0x31aae: vmul.f32 s0, s0, s2 */
+L31ab2:
+    *(float *)(r1 + (0)) = s0; /* 0x31ab2: vstr s0, [r1] */
+L31ab6:
+    flags_add(r0, 0x1, &n, &z, &c, &v); r0 = r0 + (0x1); /* 0x31ab6: adds r0, r0, #0x1 */
+    flags_sub(r0, 0x4, &n, &z, &c, &v); /* 0x31ab8: cmp r0, #0x4 */
+    if (n != v) { goto L319ec; } /* 0x31aba: blt 0x319ec <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x19ec> */
+    r1 = (uintptr_t)((uint8_t *)state + 708); /* 0x31abc: ldr r1, [pc, #0x128] */
+    r2 = 0x90; z = r2 == 0; n = (int32_t)r2 < 0; /* 0x31abe: movs r2, #0x90 */
+    s29 = s16; /* 0x31ac0: vmov.f32 s29, s16 */
+    r10 = r1; /* 0x31ac4: mov r10, r1 */
+    r0 = r10 + (0x10); /* 0x31ac6: add.w r0, r10, #0x10 */
+    memmove((void *)r0, (const void *)r1, r2); /* 0x31aca: bl 0x300b2 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0xb2> */
+    s0 = *(float *)(sp + (16)); /* 0x31ace: vldr s0, [sp, #16] */
+    r0 = 0x27; z = r0 == 0; n = (int32_t)r0 < 0; /* 0x31ad2: movs r0, #0x27 */
+    *(float *)(r10 + (12)) = s0; /* 0x31ad4: vstr s0, [r10, #12] */
+    s0 = *(float *)(sp + (20)); /* 0x31ad8: vldr s0, [sp, #20] */
+    *(float *)(r10 + (8)) = s0; /* 0x31adc: vstr s0, [r10, #8] */
+    s0 = *(float *)(sp + (24)); /* 0x31ae0: vldr s0, [sp, #24] */
+    *(float *)(r10 + (4)) = s0; /* 0x31ae4: vstr s0, [r10, #4] */
+    s0 = *(float *)(sp + (28)); /* 0x31ae8: vldr s0, [sp, #28] */
+    *(float *)(r10 + (0)) = s0; /* 0x31aec: vstr s0, [r10] */
+L31af0:
+    r2 = r8 + ((r0 << 2)); /* 0x31af0: add.w r2, r8, r0, lsl #2 */
+    r1 = r10 + ((r0 << 2)); /* 0x31af4: add.w r1, r10, r0, lsl #2 */
+    s1 = *(float *)(r2 + (0)); /* 0x31af8: vldr s1, [r2] */
+    s3 = *(float *)(r1 + (0)); /* 0x31afc: vldr s3, [r1] */
+    s0 = *(float *)(r2 + (-4)); /* 0x31b00: vldr s0, [r2, #-4] */
+    s2 = *(float *)(r1 + (-4)); /* 0x31b04: vldr s2, [r1, #-4] */
+    s29 = s29 + (s1 * s3); /* 0x31b08: vmla.f32 s29, s1, s3 */
+    flags_sub(r0, 0x2, &n, &z, &c, &v); r0 = r0 - (0x2); /* 0x31b0c: subs r0, r0, #0x2 */
+    flags_sub(r0, 0xffffffff, &n, &z, &c, &v); /* 0x31b0e: cmp.w r0, #0xffffffff */
+    s29 = s29 + (s0 * s2); /* 0x31b12: vmla.f32 s29, s0, s2 */
+    if (!z && n == v) { goto L31af0; } /* 0x31b16: bgt 0x31af0 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1af0> */
+    r0 = (uintptr_t)((uint8_t *)state + 0); /* 0x31b18: ldr r0, [pc, #0xd0] */
+    *(float *)(r0 + (12)) = s28; /* 0x31b1a: vstr s28, [r0, #12] */
+    r0 = (uintptr_t)((uint8_t *)state + 344); /* 0x31b1e: ldr r0, [pc, #0xd0] */
+    *(float *)(r0 + (0)) = s29; /* 0x31b20: vstr s29, [r0] */
+    flags_sub(r0, 0xc, &n, &z, &c, &v); r0 = r0 - (0xc); /* 0x31b24: subs r0, #0xc */
+    s0 = *(float *)(r0 + (0)); /* 0x31b26: vldr s0, [r0] */
+    s1 = *(float *)(r0 + (4)); /* 0x31b2a: vldr s1, [r0, #4] */
+    flags_add(r0, 0xc, &n, &z, &c, &v); r0 = r0 + (0xc); /* 0x31b2e: adds r0, #0xc */
+    s0 = (s29 * s0); /* 0x31b30: vmul.f32 s0, s29, s0 */
+    s2 = *(float *)(r0 + (4)); /* 0x31b34: vldr s2, [r0, #4] */
+    s3 = *(float *)(r0 + (8)); /* 0x31b38: vldr s3, [r0, #8] */
+    flags_sub(r0, 0xc, &n, &z, &c, &v); r0 = r0 - (0xc); /* 0x31b3c: subs r0, #0xc */
+    s0 = s0 + (s2 * s1); /* 0x31b3e: vmla.f32 s0, s2, s1 */
+    s4 = *(float *)(r0 + (8)); /* 0x31b42: vldr s4, [r0, #8] */
+    r0 = (uintptr_t)((uint8_t *)state + 72); /* 0x31b46: ldr r0, [pc, #0xac] */
+    s5 = *(float *)(r0 + (0)); /* 0x31b48: vldr s5, [r0] */
+    r0 = (uintptr_t)((uint8_t *)state + 356); /* 0x31b4c: ldr r0, [pc, #0xa8] */
+    s0 = s0 + (s3 * s4); /* 0x31b4e: vmla.f32 s0, s3, s4 */
+    s1 = *(float *)(r0 + (4)); /* 0x31b52: vldr s1, [r0, #4] */
+    s3 = *(float *)(r0 + (8)); /* 0x31b56: vldr s3, [r0, #8] */
+    r0 = (uintptr_t)((uint8_t *)state + 72); /* 0x31b5a: ldr r0, [pc, #0x98] */
+    s0 = s0 - (s1 * s5); /* 0x31b5c: vmls.f32 s0, s1, s5 */
+    s4 = *(float *)(r0 + (4)); /* 0x31b60: vldr s4, [r0, #4] */
+    r0 = (uintptr_t)((uint8_t *)state + 356); /* 0x31b64: ldr r0, [pc, #0x90] */
+    s0 = s0 - (s3 * s4); /* 0x31b66: vmls.f32 s0, s3, s4 */
+    *(float *)(r0 + (0)) = s0; /* 0x31b6a: vstr s0, [r0] */
+    flags_sub(r0, 0xc, &n, &z, &c, &v); r0 = r0 - (0xc); /* 0x31b6e: subs r0, #0xc */
+    *(float *)(r0 + (8)) = s2; /* 0x31b70: vstr s2, [r0, #8] */
+    *(float *)(r0 + (4)) = s29; /* 0x31b74: vstr s29, [r0, #4] */
+    flags_add(r0, 0xc, &n, &z, &c, &v); r0 = r0 + (0xc); /* 0x31b78: adds r0, #0xc */
+    *(float *)(r0 + (8)) = s1; /* 0x31b7a: vstr s1, [r0, #8] */
+    *(float *)(r0 + (4)) = s0; /* 0x31b7e: vstr s0, [r0, #4] */
+    flags_add(r0, 0x18, &n, &z, &c, &v); r0 = r0 + (0x18); /* 0x31b82: adds r0, #0x18 */
+    *(float *)(r0 + (0)) = s0; /* 0x31b84: vstr s0, [r0] */
+    flags_sub(r0, 0xc, &n, &z, &c, &v); r0 = r0 - (0xc); /* 0x31b88: subs r0, #0xc */
+    s1 = *(float *)(r0 + (0)); /* 0x31b8a: vldr s1, [r0] */
+    s2 = *(float *)(r0 + (4)); /* 0x31b8e: vldr s2, [r0, #4] */
+    flags_add(r0, 0xc, &n, &z, &c, &v); r0 = r0 + (0xc); /* 0x31b92: adds r0, #0xc */
+    s1 = (s0 * s1); /* 0x31b94: vmul.f32 s1, s0, s1 */
+    s3 = *(float *)(r0 + (4)); /* 0x31b98: vldr s3, [r0, #4] */
+    s4 = *(float *)(r0 + (8)); /* 0x31b9c: vldr s4, [r0, #8] */
+    flags_sub(r0, 0xc, &n, &z, &c, &v); r0 = r0 - (0xc); /* 0x31ba0: subs r0, #0xc */
+    s1 = s1 + (s3 * s2); /* 0x31ba2: vmla.f32 s1, s3, s2 */
+    s5 = *(float *)(r0 + (8)); /* 0x31ba6: vldr s5, [r0, #8] */
+    r0 = (uintptr_t)((uint8_t *)state + 80); /* 0x31baa: ldr r0, [pc, #0x50] */
+    s6 = *(float *)(r0 + (0)); /* 0x31bac: vldr s6, [r0] */
+    r0 = (uintptr_t)((uint8_t *)state + 392); /* 0x31bb0: ldr r0, [pc, #0x4c] */
+    s1 = s1 + (s4 * s5); /* 0x31bb2: vmla.f32 s1, s4, s5 */
+    s2 = *(float *)(r0 + (4)); /* 0x31bb6: vldr s2, [r0, #4] */
+    s4 = *(float *)(r0 + (8)); /* 0x31bba: vldr s4, [r0, #8] */
+    r0 = (uintptr_t)((uint8_t *)state + 80); /* 0x31bbe: ldr r0, [pc, #0x3c] */
+    goto L31c04; /* 0x31bc0: b 0x31c04 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x1c04> */
+L31c04:
+    s1 = s1 - (s2 * s6); /* 0x31c04: vmls.f32 s1, s2, s6 */
+    s5 = *(float *)(r0 + (4)); /* 0x31c08: vldr s5, [r0, #4] */
+    r1 = (uintptr_t)((uint8_t *)state + 416); /* 0x31c0c: ldr r1, [pc, #0x1b4] */
+    r3 = (uintptr_t)((uint8_t *)state + 88); /* 0x31c0e: ldr r3, [pc, #0x1b8] */
+    r0 = r1 - (0xc); /* 0x31c10: sub.w r0, r1, #0xc */
+    r2 = r0 - (0xc); /* 0x31c14: sub.w r2, r0, #0xc */
+    s1 = s1 - (s4 * s5); /* 0x31c18: vmls.f32 s1, s4, s5 */
+    *(float *)(r2 + (0)) = s1; /* 0x31c1c: vstr s1, [r2] */
+    r2 = r0 - (0x18); /* 0x31c20: sub.w r2, r0, #0x18 */
+    *(float *)(r2 + (8)) = s3; /* 0x31c24: vstr s3, [r2, #8] */
+    *(float *)(r2 + (4)) = s0; /* 0x31c28: vstr s0, [r2, #4] */
+    r2 = r0 - (0xc); /* 0x31c2c: sub.w r2, r0, #0xc */
+    *(float *)(r2 + (8)) = s2; /* 0x31c30: vstr s2, [r2, #8] */
+    *(float *)(r2 + (4)) = s1; /* 0x31c34: vstr s1, [r2, #4] */
+    *(float *)(r1 + (0)) = s1; /* 0x31c38: vstr s1, [r1] */
+    s0 = *(float *)(r0 + (0)); /* 0x31c3c: vldr s0, [r0] */
+    s2 = *(float *)(r0 + (4)); /* 0x31c40: vldr s2, [r0, #4] */
+    s3 = *(float *)(r1 + (4)); /* 0x31c44: vldr s3, [r1, #4] */
+    s0 = (s1 * s0); /* 0x31c48: vmul.f32 s0, s1, s0 */
+    s6 = *(float *)(r0 + (8)); /* 0x31c4c: vldr s6, [r0, #8] */
+    s5 = *(float *)(r1 + (8)); /* 0x31c50: vldr s5, [r1, #8] */
+    r2 = r0 + (0x18); /* 0x31c54: add.w r2, r0, #0x18 */
+    s0 = s0 + (s3 * s2); /* 0x31c58: vmla.f32 s0, s3, s2 */
+    s4 = *(float *)(r3 + (0)); /* 0x31c5c: vldr s4, [r3] */
+    s2 = *(float *)(r2 + (4)); /* 0x31c60: vldr s2, [r2, #4] */
+    flags_add(r0, 0x30, &n, &z, &c, &v); r0 = r0 + (0x30); /* 0x31c64: adds r0, #0x30 */
+    s0 = s0 + (s5 * s6); /* 0x31c66: vmla.f32 s0, s5, s6 */
+    s6 = *(float *)(r3 + (4)); /* 0x31c6a: vldr s6, [r3, #4] */
+    s5 = *(float *)(r2 + (8)); /* 0x31c6e: vldr s5, [r2, #8] */
+    r3 = r0 - (0xc); /* 0x31c72: sub.w r3, r0, #0xc */
+    s0 = s0 - (s2 * s4); /* 0x31c76: vmls.f32 s0, s2, s4 */
+    s0 = s0 - (s5 * s6); /* 0x31c7a: vmls.f32 s0, s5, s6 */
+    *(float *)(r2 + (0)) = s0; /* 0x31c7e: vstr s0, [r2] */
+    *(float *)(r1 + (8)) = s3; /* 0x31c82: vstr s3, [r1, #8] */
+    *(float *)(r1 + (4)) = s1; /* 0x31c86: vstr s1, [r1, #4] */
+    *(float *)(r2 + (8)) = s2; /* 0x31c8a: vstr s2, [r2, #8] */
+    *(float *)(r2 + (4)) = s0; /* 0x31c8e: vstr s0, [r2, #4] */
+    *(float *)(r0 + (0)) = s0; /* 0x31c92: vstr s0, [r0] */
+    s2 = *(float *)(r3 + (0)); /* 0x31c96: vldr s2, [r3] */
+    s1 = *(float *)(r3 + (4)); /* 0x31c9a: vldr s1, [r3, #4] */
+    s3 = *(float *)(r0 + (4)); /* 0x31c9e: vldr s3, [r0, #4] */
+    s2 = (s0 * s2); /* 0x31ca2: vmul.f32 s2, s0, s2 */
+    s5 = *(float *)(r3 + (8)); /* 0x31ca6: vldr s5, [r3, #8] */
+    s4 = *(float *)(r0 + (8)); /* 0x31caa: vldr s4, [r0, #8] */
+    r1 = (uintptr_t)((uint8_t *)state + 96); /* 0x31cae: ldr r1, [pc, #0x11c] */
+    r2 = r0 + (0xc); /* 0x31cb0: add.w r2, r0, #0xc */
+    s2 = s2 + (s3 * s1); /* 0x31cb4: vmla.f32 s2, s3, s1 */
+    s1 = *(float *)(r2 + (4)); /* 0x31cb8: vldr s1, [r2, #4] */
+    s6 = *(float *)(r1 + (0)); /* 0x31cbc: vldr s6, [r1] */
+    r3 = r0 + (0x18); /* 0x31cc0: add.w r3, r0, #0x18 */
+    s2 = s2 + (s4 * s5); /* 0x31cc4: vmla.f32 s2, s4, s5 */
+    s5 = *(float *)(r1 + (4)); /* 0x31cc8: vldr s5, [r1, #4] */
+    s4 = *(float *)(r2 + (8)); /* 0x31ccc: vldr s4, [r2, #8] */
+    r1 = r0 + (0x24); /* 0x31cd0: add.w r1, r0, #0x24 */
+    s2 = s2 - (s1 * s6); /* 0x31cd4: vmls.f32 s2, s1, s6 */
+    s2 = s2 - (s4 * s5); /* 0x31cd8: vmls.f32 s2, s4, s5 */
+    *(float *)(r2 + (0)) = s2; /* 0x31cdc: vstr s2, [r2] */
+    *(float *)(r0 + (8)) = s3; /* 0x31ce0: vstr s3, [r0, #8] */
+    *(float *)(r0 + (4)) = s0; /* 0x31ce4: vstr s0, [r0, #4] */
+    *(float *)(r2 + (8)) = s1; /* 0x31ce8: vstr s1, [r2, #8] */
+    *(float *)(r2 + (4)) = s2; /* 0x31cec: vstr s2, [r2, #4] */
+    *(float *)(r1 + (0)) = s2; /* 0x31cf0: vstr s2, [r1] */
+    s0 = *(float *)(r3 + (0)); /* 0x31cf4: vldr s0, [r3] */
+    s3 = *(float *)(r3 + (4)); /* 0x31cf8: vldr s3, [r3, #4] */
+    s1 = *(float *)(r1 + (4)); /* 0x31cfc: vldr s1, [r1, #4] */
+    s0 = (s2 * s0); /* 0x31d00: vmul.f32 s0, s2, s0 */
+    s5 = *(float *)(r3 + (8)); /* 0x31d04: vldr s5, [r3, #8] */
+    s4 = *(float *)(r1 + (8)); /* 0x31d08: vldr s4, [r1, #8] */
+    r2 = (uintptr_t)((uint8_t *)state + 104); /* 0x31d0c: ldr r2, [pc, #0xc0] */
+    flags_add(r0, 0x30, &n, &z, &c, &v); r0 = r0 + (0x30); /* 0x31d0e: adds r0, #0x30 */
+    s0 = s0 + (s1 * s3); /* 0x31d10: vmla.f32 s0, s1, s3 */
+    s3 = *(float *)(r0 + (4)); /* 0x31d14: vldr s3, [r0, #4] */
+    s6 = *(float *)(r2 + (0)); /* 0x31d18: vldr s6, [r2] */
+    s0 = s0 + (s4 * s5); /* 0x31d1c: vmla.f32 s0, s4, s5 */
+    s5 = *(float *)(r2 + (4)); /* 0x31d20: vldr s5, [r2, #4] */
+    s4 = *(float *)(r0 + (8)); /* 0x31d24: vldr s4, [r0, #8] */
+    r2 = r0 + (0x18); /* 0x31d28: add.w r2, r0, #0x18 */
+    r3 = r0 + (0xc); /* 0x31d2c: add.w r3, r0, #0xc */
+    s0 = s0 - (s3 * s6); /* 0x31d30: vmls.f32 s0, s3, s6 */
+    s0 = s0 - (s4 * s5); /* 0x31d34: vmls.f32 s0, s4, s5 */
+    *(float *)(r0 + (0)) = s0; /* 0x31d38: vstr s0, [r0] */
+    *(float *)(r1 + (8)) = s1; /* 0x31d3c: vstr s1, [r1, #8] */
+    *(float *)(r1 + (4)) = s2; /* 0x31d40: vstr s2, [r1, #4] */
+    *(float *)(r0 + (8)) = s3; /* 0x31d44: vstr s3, [r0, #8] */
+    *(float *)(r0 + (4)) = s0; /* 0x31d48: vstr s0, [r0, #4] */
+    *(float *)(r2 + (0)) = s0; /* 0x31d4c: vstr s0, [r2] */
+    s2 = *(float *)(r3 + (0)); /* 0x31d50: vldr s2, [r3] */
+    s1 = *(float *)(r3 + (4)); /* 0x31d54: vldr s1, [r3, #4] */
+    s3 = *(float *)(r2 + (4)); /* 0x31d58: vldr s3, [r2, #4] */
+    s2 = (s0 * s2); /* 0x31d5c: vmul.f32 s2, s0, s2 */
+    s5 = *(float *)(r3 + (8)); /* 0x31d60: vldr s5, [r3, #8] */
+    s4 = *(float *)(r2 + (8)); /* 0x31d64: vldr s4, [r2, #8] */
+    r1 = (uintptr_t)((uint8_t *)state + 112); /* 0x31d68: ldr r1, [pc, #0x68] */
+    flags_add(r0, 0x24, &n, &z, &c, &v); r0 = r0 + (0x24); /* 0x31d6a: adds r0, #0x24 */
+    s2 = s2 + (s3 * s1); /* 0x31d6c: vmla.f32 s2, s3, s1 */
+    s6 = *(float *)(r1 + (0)); /* 0x31d70: vldr s6, [r1] */
+    s1 = *(float *)(r1 + (4)); /* 0x31d74: vldr s1, [r1, #4] */
+    s2 = s2 + (s4 * s5); /* 0x31d78: vmla.f32 s2, s4, s5 */
+    s4 = *(float *)(r0 + (4)); /* 0x31d7c: vldr s4, [r0, #4] */
+    s5 = *(float *)(r0 + (8)); /* 0x31d80: vldr s5, [r0, #8] */
+    s2 = s2 - (s4 * s6); /* 0x31d84: vmls.f32 s2, s4, s6 */
+    s6 = 0x1.ae147a0000000p-3f; /* 0x31d88: vldr s6, [pc, #76] */
+    s2 = s2 - (s5 * s1); /* 0x31d8c: vmls.f32 s2, s5, s1 */
+    *(float *)(r0 + (0)) = s2; /* 0x31d90: vstr s2, [r0] */
+    *(float *)(r2 + (8)) = s3; /* 0x31d94: vstr s3, [r2, #8] */
+    s1 = (s2 * s6); /* 0x31d98: vmul.f32 s1, s2, s6 */
+    *(float *)(r2 + (4)) = s0; /* 0x31d9c: vstr s0, [r2, #4] */
+    *(float *)(r0 + (8)) = s4; /* 0x31da0: vstr s4, [r0, #8] */
+    *(float *)(r0 + (4)) = s2; /* 0x31da4: vstr s2, [r0, #4] */
+    *(float *)(r5 + (0)) = s1; /* 0x31da8: vstr s1, [r5] */
+    *(float *)(r5 + (4)) = s1; /* 0x31dac: vstr s1, [r5, #4] */
+L31db0:
+    flags_add(r4, 0x2, &n, &z, &c, &v); r4 = r4 + (0x2); /* 0x31db0: adds r4, r4, #0x2 */
+    flags_sub(r4, r6, &n, &z, &c, &v); /* 0x31db2: cmp r4, r6 */
+    if (n != v) { goto L313a8; } /* 0x31db4: blt.w 0x313a8 <_binary__workspace_AmperoMini_Effects_stock_AMP_43_RectorDualM_bin_start+0x13a8> */
+    return; /* 0x31dc0: pop.w {r4, r5, r6, r7, r8, r9, r10, r11, pc} */
+}
+
+AMPERO_EFFECT(init, process);

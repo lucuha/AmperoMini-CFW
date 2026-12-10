@@ -1,0 +1,35 @@
+# Keil build outputs for both applications
+/MainDSP/Project/Build/
+/MainMCU/Project/Build/
+
+# Per-user Keil settings and local debugger output
+*.uvguix.*
+*.uvgui.*
+JLinkLog.txt
+JLinkSettings.ini
+EventRecorderStub.scvd
+
+# Keep the complete packaging directory, including generated files
+!/Tools/
+!/Tools/**
+
+# Out-of-tree GNU firmware artifacts
+/build/
+
+# Local response analyzer environment and optional bundled ELF images
+/Tools/response_lab/__pycache__/
+/Tools/response_lab/.venv/
+/Tools/response_lab/images/
+
+# Official build inputs; import these locally, never commit them.
+/MainMCU/GUI/Assets/
+/SDK/middleware/emwin/
+/Components/Drum/drum_data.c
+/Components/Tuner/tunerlib3.lib
+/SDK/CMSIS/Lib/
+/Components/Effects/ADSP_Algor.c
+/Tools/Bin/
+*.bin
+*.elf
+*.map
+__pycache__/

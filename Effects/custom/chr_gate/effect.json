@@ -1,0 +1,70 @@
+{
+  "name": "CHR Gate",
+  "groups": [
+    "NR"
+  ],
+  "sources": [
+    "gate.c"
+  ],
+  "params": [
+    {
+      "name": "THRESH +100",
+      "max": 100,
+      "default": 40
+    },
+    {
+      "name": "RANGE",
+      "max": 100,
+      "default": 100
+    },
+    {
+      "name": "ATTACK",
+      "max": 2000,
+      "default": 1
+    },
+    {
+      "name": "RELEASE +1",
+      "max": 4999,
+      "default": 149
+    },
+    {
+      "name": "HOLD",
+      "max": 3000,
+      "default": 20
+    },
+    {
+      "name": "HYST",
+      "max": 30,
+      "default": 6
+    },
+    {
+      "name": "KEY HP +20",
+      "max": 3980,
+      "default": 0
+    },
+    {
+      "name": "KEY LP +200",
+      "max": 19800,
+      "default": 19800
+    },
+    {
+      "name": "MODE",
+      "max": 1,
+      "default": 0,
+      "labels": [
+        "Gate",
+        "Duck"
+      ]
+    },
+    {
+      "name": "LEVEL +60",
+      "max": 84,
+      "default": 60
+    },
+    {
+      "name": "MIX",
+      "max": 100,
+      "default": 100
+    }
+  ]
+}

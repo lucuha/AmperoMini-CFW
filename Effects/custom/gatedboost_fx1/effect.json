@@ -1,0 +1,27 @@
+{
+  "name": "GatedBoost",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "gated_boost.c"
+  ],
+  "rewrite_of": "FX1/52_GatedBoost.bin",
+  "params": [
+    {
+      "name": "Boost",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Gate",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "Low Cut",
+      "max": 100,
+      "default": 30
+    }
+  ]
+}

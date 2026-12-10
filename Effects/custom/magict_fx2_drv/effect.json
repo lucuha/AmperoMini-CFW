@@ -1,0 +1,37 @@
+{
+  "name": "MagicT",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../magict_fx1/magic_t.c"
+  ],
+  "rewrite_of": "FX2_DRV/13_MagicT.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 40
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Mode",
+      "max": 2,
+      "default": 1
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "FaceFuzz",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "fuzz.c"
+  ],
+  "rewrite_of": "FX1/26_FaceFuzz.bin",
+  "params": [
+    {
+      "name": "Fuzz",
+      "max": 100,
+      "default": 80
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 40
+    }
+  ]
+}

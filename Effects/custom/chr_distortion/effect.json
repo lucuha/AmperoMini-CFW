@@ -1,0 +1,90 @@
+{
+  "name": "CHR Distortion",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "dist.c"
+  ],
+  "params": [
+    {
+      "name": "LEVEL",
+      "max": 100,
+      "default": 85
+    },
+    {
+      "name": "GAIN",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "TONE",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "BOOST",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "MIX",
+      "max": 100,
+      "default": 100
+    },
+    {
+      "name": "OS",
+      "max": 1,
+      "default": 0,
+      "labels": [
+        "8X",
+        "4X"
+      ]
+    },
+    {
+      "name": "TYPE",
+      "max": 3,
+      "default": 0,
+      "labels": [
+        "Classic",
+        "Hard",
+        "Metal",
+        "Crunch"
+      ]
+    },
+    {
+      "name": "BASS +12",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "MID +12",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "TREBLE +12",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "TIGHT",
+      "max": 100,
+      "default": 0
+    },
+    {
+      "name": "GATE",
+      "max": 100,
+      "default": 0
+    },
+    {
+      "name": "BOOST ON",
+      "max": 1,
+      "default": 0,
+      "labels": [
+        "Off",
+        "On"
+      ]
+    }
+  ]
+}

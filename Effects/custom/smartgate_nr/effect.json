@@ -1,0 +1,17 @@
+{
+  "name": "SmartGate",
+  "groups": [
+    "NR"
+  ],
+  "sources": [
+    "gate.c"
+  ],
+  "rewrite_of": "NR/00_SmartGate.bin",
+  "params": [
+    {
+      "name": "Threshold",
+      "max": 255,
+      "default": 20
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "name": "GraphicEQ",
+  "groups": [
+    "EQ"
+  ],
+  "rewrite_of": "EQ/05_GraphicEQ.bin",
+  "sources": [
+    "graphic_eq.c"
+  ],
+  "params": [
+    {
+      "name": "31Hz",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "63Hz",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "125Hz",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "250Hz",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "500Hz",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "1kHz",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "2kHz",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "4kHz",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "8kHz",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "16kHz",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

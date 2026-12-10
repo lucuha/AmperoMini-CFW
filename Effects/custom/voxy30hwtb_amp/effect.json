@@ -1,0 +1,42 @@
+{
+  "name": "Voxy30HWTB",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/11_Voxy30HWTB.bin",
+  "params": [
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Tone Cut",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Master",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Char",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

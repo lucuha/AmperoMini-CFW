@@ -1,0 +1,22 @@
+{
+  "name": "Sweller",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../sweller_fx1/sweller.c"
+  ],
+  "rewrite_of": "FX2_DRV/51_Sweller.bin",
+  "params": [
+    {
+      "name": "Attack",
+      "max": 3920,
+      "default": 920
+    },
+    {
+      "name": "Curve",
+      "max": 2,
+      "default": 0
+    }
+  ]
+}

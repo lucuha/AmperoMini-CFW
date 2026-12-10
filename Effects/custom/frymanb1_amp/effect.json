@@ -1,0 +1,42 @@
+{
+  "name": "FrymanB1",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/26_FrymanB1.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Presence",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "Master",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Middle",
+      "max": 100,
+      "default": 64
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 37
+    }
+  ]
+}

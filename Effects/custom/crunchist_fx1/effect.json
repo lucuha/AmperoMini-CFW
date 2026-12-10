@@ -1,0 +1,27 @@
+{
+  "name": "Crunchist",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "crunchist.c"
+  ],
+  "rewrite_of": "FX1/31_Crunchist.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

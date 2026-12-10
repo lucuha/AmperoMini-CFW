@@ -1,0 +1,27 @@
+{
+  "name": "CleanOcta",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "../cleanocta_fx1/clean_octa.c"
+  ],
+  "rewrite_of": "FX3_MOD/21_CleanOcta.bin",
+  "params": [
+    {
+      "name": "Low Oct",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "High Oct",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Dry",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

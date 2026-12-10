@@ -1,0 +1,11 @@
+{
+  "_comment": "Empty selection = stock firmware. See Effects/README.md and selection.example.json.",
+  "FX1": {},
+  "FX2_DRV": {},
+  "AMP": {},
+  "NR": {},
+  "EQ": {},
+  "FX3_MOD": {},
+  "DLY": {},
+  "REVB": {}
+}

@@ -1,0 +1,42 @@
+{
+  "name": "AcousticPreamp1",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/52_AcousticPreamp1.bin",
+  "params": [
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 80
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "Balance",
+      "max": 100,
+      "default": 55
+    },
+    {
+      "name": "EQ Freq",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "EQ Q",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "EQ Gain",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

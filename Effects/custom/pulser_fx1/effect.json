@@ -1,0 +1,27 @@
+{
+  "name": "Pulser",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "pulser.c"
+  ],
+  "rewrite_of": "FX1/44_Pulser.bin",
+  "params": [
+    {
+      "name": "Depth",
+      "max": 100,
+      "default": 65
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "Sync",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

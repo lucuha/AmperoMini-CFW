@@ -1,0 +1,12 @@
+{
+  "name": "Slapback",
+  "groups": ["DLY"],
+  "sources": ["slapback.c"],
+  "rewrite_of": "DLY/09_Slapback.bin",
+  "params": [
+    {"name": "Mix", "max": 100, "default": 50},
+    {"name": "Feedback", "max": 100, "default": 50},
+    {"name": "Time", "max": 280, "default": 130},
+    {"name": "Trail", "max": 1, "default": 0}
+  ]
+}

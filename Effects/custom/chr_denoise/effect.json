@@ -1,0 +1,64 @@
+{
+  "name": "CHR Denoise",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "denoise.c"
+  ],
+  "params": [
+    {
+      "name": "REDUCT",
+      "max": 36,
+      "default": 18
+    },
+    {
+      "name": "SENS +12",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "SMOOTH",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "ADAPT",
+      "max": 100,
+      "default": 0
+    },
+    {
+      "name": "TRANSIENT",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "LEARN",
+      "max": 1,
+      "default": 0,
+      "labels": [
+        "Ready",
+        "Learn"
+      ]
+    },
+    {
+      "name": "LISTEN",
+      "max": 1,
+      "default": 0,
+      "labels": [
+        "Normal",
+        "Noise"
+      ]
+    },
+    {
+      "name": "MIX",
+      "max": 100,
+      "default": 100
+    },
+    {
+      "name": "LEVEL +24",
+      "max": 36,
+      "default": 24
+    }
+  ]
+}

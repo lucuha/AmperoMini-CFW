@@ -1,0 +1,42 @@
+{
+  "name": "Shimmer",
+  "groups": [
+    "REVB"
+  ],
+  "sources": [
+    "shimmer_reverb.c"
+  ],
+  "rewrite_of": "REVB/09_Shimmer.bin",
+  "params": [
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Pre Delay",
+      "max": 100,
+      "default": 40
+    },
+    {
+      "name": "Decay",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Lo End",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "Hi End",
+      "max": 100,
+      "default": 40
+    },
+    {
+      "name": "Trail",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

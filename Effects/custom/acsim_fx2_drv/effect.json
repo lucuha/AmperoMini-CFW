@@ -1,0 +1,32 @@
+{
+  "name": "AcSim",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../acsim_fx1/acsim.c"
+  ],
+  "rewrite_of": "FX2_DRV/23_AcSim.bin",
+  "params": [
+    {
+      "name": "Body",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Top",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Mode",
+      "max": 3,
+      "default": 2
+    }
+  ]
+}

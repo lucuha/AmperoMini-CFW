@@ -1,0 +1,53 @@
+{
+  "name": "CHR Chorus",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "chorus.c"
+  ],
+  "params": [
+    {
+      "name": "LEVEL",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "MIX",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "FEEDBACK",
+      "max": 99,
+      "default": 20
+    },
+    {
+      "name": "RATE",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "DEPTH",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "TONE",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "TAP DIV",
+      "max": 4,
+      "default": 0,
+      "labels": [
+        "Off",
+        "1/1",
+        "1/2",
+        "1/3",
+        "3/4"
+      ]
+    }
+  ]
+}

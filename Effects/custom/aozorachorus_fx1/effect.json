@@ -1,0 +1,32 @@
+{
+  "name": "AozoraChorus",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "aozora_chorus.c"
+  ],
+  "rewrite_of": "FX1/37_AozoraChorus.bin",
+  "params": [
+    {
+      "name": "Depth",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Sync",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

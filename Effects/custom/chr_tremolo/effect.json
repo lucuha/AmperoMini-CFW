@@ -1,0 +1,48 @@
+{
+  "name": "CHR Tremolo",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "trem.c"
+  ],
+  "params": [
+    {
+      "name": "LEVEL",
+      "max": 100,
+      "default": 45
+    },
+    {
+      "name": "RATE",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "DEPTH",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "WAVE",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "TAP DIV",
+      "max": 4,
+      "default": 0,
+      "labels": [
+        "Off",
+        "1/1",
+        "1/2",
+        "1/3",
+        "3/4"
+      ]
+    },
+    {
+      "name": "MIX",
+      "max": 100,
+      "default": 100
+    }
+  ]
+}

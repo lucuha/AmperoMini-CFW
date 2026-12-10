@@ -1,0 +1,27 @@
+{
+  "name": "SuperDrive",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "super_drive.c"
+  ],
+  "rewrite_of": "FX1/22_SuperDrive.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

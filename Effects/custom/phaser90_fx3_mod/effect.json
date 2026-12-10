@@ -1,0 +1,22 @@
+{
+  "name": "Phaser90",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "../phaser90_fx1/phaser90.c"
+  ],
+  "rewrite_of": "FX3_MOD/12_Phaser90.bin",
+  "params": [
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "Sync",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

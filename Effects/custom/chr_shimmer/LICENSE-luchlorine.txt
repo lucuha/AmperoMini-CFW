@@ -1,0 +1,10 @@
+This is free and unencumbered software released into the public domain.
+
+Anyone is free to copy, modify, publish, use, compile, sell, or distribute this
+software, either in source code form or as a compiled binary, for any purpose.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+Imported code under Firmware/Effects and tools/nam_a2_convert.py retains its
+upstream terms and notices; the declaration above does not relicense it.
+See Firmware/Effects/README.md, the per-effect license files and LICENSES/.

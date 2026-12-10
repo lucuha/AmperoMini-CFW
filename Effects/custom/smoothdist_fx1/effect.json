@@ -1,0 +1,27 @@
+{
+  "name": "SmoothDist",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "smooth_dist.c"
+  ],
+  "rewrite_of": "FX1/29_SmoothDist.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

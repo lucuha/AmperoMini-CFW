@@ -1,0 +1,27 @@
+{
+  "name": "BigPie",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "big_pie.c"
+  ],
+  "rewrite_of": "FX1/25_BigPie.bin",
+  "params": [
+    {
+      "name": "Sustain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 40
+    }
+  ]
+}

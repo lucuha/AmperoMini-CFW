@@ -1,0 +1,42 @@
+{
+  "name": "GuitarEQ1",
+  "groups": [
+    "EQ"
+  ],
+  "sources": [
+    "eq.c"
+  ],
+  "rewrite_of": "EQ/00_GuitarEQ1.bin",
+  "params": [
+    {
+      "name": "125Hz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "400Hz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "800Hz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "1.6kHz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "4kHz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

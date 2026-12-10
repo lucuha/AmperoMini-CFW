@@ -1,0 +1,13 @@
+{
+  "name": "Recaller",
+  "groups": ["DLY"],
+  "sources": ["recaller.c"],
+  "rewrite_of": "DLY/01_Recaller.bin",
+  "params": [
+    {"name": "Mix", "max": 100, "default": 40},
+    {"name": "Feedback", "max": 100, "default": 50},
+    {"name": "Time", "max": 3980, "default": 430},
+    {"name": "Sync", "max": 1, "default": 0},
+    {"name": "Trail", "max": 1, "default": 0}
+  ]
+}

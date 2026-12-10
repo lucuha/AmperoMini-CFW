@@ -1,0 +1,15 @@
+{
+  "name": "MultiEko",
+  "groups": ["DLY"],
+  "sources": ["multi_eko.c"],
+  "rewrite_of": "DLY/08_MultiEko.bin",
+  "params": [
+    {"name": "Mix", "max": 100, "default": 30},
+    {"name": "Feedback", "max": 100, "default": 50},
+    {"name": "Time", "max": 3980, "default": 430},
+    {"name": "Tone", "max": 100, "default": 55},
+    {"name": "Mode", "max": 11, "default": 4},
+    {"name": "Sync", "max": 1, "default": 0},
+    {"name": "Trail", "max": 1, "default": 0}
+  ]
+}

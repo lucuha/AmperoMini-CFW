@@ -1,0 +1,42 @@
+{
+  "name": "BassEQ2",
+  "groups": [
+    "EQ"
+  ],
+  "sources": [
+    "eq.c"
+  ],
+  "rewrite_of": "EQ/03_BassEQ2.bin",
+  "params": [
+    {
+      "name": "50Hz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "120Hz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "400Hz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "800Hz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "4.5kHz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

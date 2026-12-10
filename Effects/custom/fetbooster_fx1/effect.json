@@ -1,0 +1,32 @@
+{
+  "name": "FETBooster",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "fet_booster.c"
+  ],
+  "rewrite_of": "FX1/03_FETBooster.bin",
+  "params": [
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 40
+    },
+    {
+      "name": "Low Cut",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

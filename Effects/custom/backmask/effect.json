@@ -1,0 +1,13 @@
+{
+  "name": "Backmask",
+  "groups": ["DLY"],
+  "sources": ["backmask.c"],
+  "rewrite_of": "DLY/06_Backmask.bin",
+  "params": [
+    {"name": "Mix", "max": 100, "default": 50},
+    {"name": "Feedback", "max": 100, "default": 50},
+    {"name": "Time", "max": 1980, "default": 430},
+    {"name": "Sync", "max": 1, "default": 0},
+    {"name": "Trail", "max": 1, "default": 0}
+  ]
+}

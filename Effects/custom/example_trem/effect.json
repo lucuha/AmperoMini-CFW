@@ -1,0 +1,12 @@
+{
+  "name": "ExampleTrem",
+  "groups": ["FX1", "FX2_DRV", "FX3_MOD"],
+  "sources": ["example_trem.c"],
+  "params": [
+    {"name": "Depth", "max": 100, "default": 60},
+    {"name": "Rate", "max": 100, "default": 40},
+    {"name": "Shape", "labels": ["Sine", "Square"], "default": 0},
+    {"name": "Sync", "labels": ["Off", "On"], "default": 0},
+    {"name": "Level", "max": 100, "default": 50}
+  ]
+}

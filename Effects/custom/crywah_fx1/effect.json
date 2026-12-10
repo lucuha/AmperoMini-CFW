@@ -1,0 +1,27 @@
+{
+  "name": "CryWah",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "crywah.c"
+  ],
+  "rewrite_of": "FX1/11_CryWah.bin",
+  "params": [
+    {
+      "name": "Range",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Q",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

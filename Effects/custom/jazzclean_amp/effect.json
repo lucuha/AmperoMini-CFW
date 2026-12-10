@@ -1,0 +1,13 @@
+{
+  "name": "JazzClean",
+  "groups": ["AMP"],
+  "sources": ["amp.c"],
+  "rewrite_of": "AMP/04_JazzClean.bin",
+  "params": [
+    {"name": "Volume", "max": 100, "default": 50},
+    {"name": "Bright", "labels": ["Off", "On"], "default": 1},
+    {"name": "Bass", "max": 100, "default": 40},
+    {"name": "Middle", "max": 100, "default": 50},
+    {"name": "Treble", "max": 100, "default": 50}
+  ]
+}

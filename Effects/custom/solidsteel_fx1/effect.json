@@ -1,0 +1,37 @@
+{
+  "name": "SolidSteel",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "solid_steel.c"
+  ],
+  "rewrite_of": "FX1/33_SolidSteel.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Mode",
+      "max": 2,
+      "default": 1
+    },
+    {
+      "name": "Blend",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

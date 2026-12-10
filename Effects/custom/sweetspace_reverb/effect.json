@@ -1,0 +1,42 @@
+{
+  "name": "SweetSpace",
+  "groups": [
+    "REVB"
+  ],
+  "sources": [
+    "sweetspace_reverb.c"
+  ],
+  "rewrite_of": "REVB/08_SweetSpace.bin",
+  "params": [
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Pre Delay",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "Decay",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Lo End",
+      "max": 100,
+      "default": 80
+    },
+    {
+      "name": "Hi End",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "Trail",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

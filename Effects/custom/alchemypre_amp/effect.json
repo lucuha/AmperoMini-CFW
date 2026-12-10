@@ -1,0 +1,37 @@
+{
+  "name": "AlchemyPre",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "alchemy_pre.c"
+  ],
+  "rewrite_of": "AMP/47_AlchemyPre.bin",
+  "params": [
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bright",
+      "max": 1,
+      "default": 1
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Middle",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 60
+    }
+  ]
+}

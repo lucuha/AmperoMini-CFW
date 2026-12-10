@@ -1,0 +1,17 @@
+{
+  "name": "SmartGate",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "gate.c"
+  ],
+  "rewrite_of": "FX1/05_SmartGate.bin",
+  "params": [
+    {
+      "name": "Threshold",
+      "max": 255,
+      "default": 20
+    }
+  ]
+}

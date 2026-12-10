@@ -1,0 +1,27 @@
+{
+  "name": "Detune",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "../detune_fx1/detune.c"
+  ],
+  "rewrite_of": "FX3_MOD/04_Detune.bin",
+  "params": [
+    {
+      "name": "Range",
+      "max": 100,
+      "default": 75
+    },
+    {
+      "name": "Wet",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Dry",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

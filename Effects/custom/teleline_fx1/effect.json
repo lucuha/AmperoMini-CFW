@@ -1,0 +1,22 @@
+{
+  "name": "TeleLine",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "tele_line.c"
+  ],
+  "rewrite_of": "FX1/15_TeleLine.bin",
+  "params": [
+    {
+      "name": "Noise",
+      "max": 100,
+      "default": 15
+    },
+    {
+      "name": "Shake",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

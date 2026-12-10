@@ -1,0 +1,37 @@
+{
+  "name": "VEQ",
+  "groups": [
+    "EQ"
+  ],
+  "rewrite_of": "EQ/06_VEQ.bin",
+  "sources": [
+    "v_eq.c"
+  ],
+  "params": [
+    {
+      "name": "80Hz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "240Hz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "750Hz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "2.2kHz",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "6.6kHz",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

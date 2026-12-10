@@ -1,0 +1,22 @@
+{
+  "name": "FastGate",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../fastgate_fx1/gate.c"
+  ],
+  "rewrite_of": "FX2_DRV/22_FastGate.bin",
+  "params": [
+    {
+      "name": "Threshold",
+      "max": 255,
+      "default": 20
+    },
+    {
+      "name": "Mode",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

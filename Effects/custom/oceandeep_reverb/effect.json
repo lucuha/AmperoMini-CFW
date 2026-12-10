@@ -1,0 +1,27 @@
+{
+  "name": "Oceandeep",
+  "groups": [
+    "REVB"
+  ],
+  "sources": [
+    "oceandeep_reverb.c"
+  ],
+  "rewrite_of": "REVB/07_Oceandeep.bin",
+  "params": [
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Decay",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "Trail",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

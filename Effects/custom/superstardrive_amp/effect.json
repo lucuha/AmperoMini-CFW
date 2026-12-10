@@ -1,0 +1,42 @@
+{
+  "name": "SuperStarDrive",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/13_SuperStarDrive.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 40
+    },
+    {
+      "name": "Drive",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Master",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Middle",
+      "max": 100,
+      "default": 30
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

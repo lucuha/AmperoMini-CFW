@@ -1,0 +1,42 @@
+{
+  "name": "AmpageClassic",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/48_AmpageClassic.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 40
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Middle",
+      "max": 100,
+      "default": 27
+    },
+    {
+      "name": "Midrange",
+      "max": 4,
+      "default": 1
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Master",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

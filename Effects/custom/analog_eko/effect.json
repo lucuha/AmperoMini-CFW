@@ -1,0 +1,13 @@
+{
+  "name": "AnalogEko",
+  "groups": ["DLY"],
+  "sources": ["analog_eko.c"],
+  "rewrite_of": "DLY/03_AnalogEko.bin",
+  "params": [
+    {"name": "Mix", "max": 100, "default": 30},
+    {"name": "Feedback", "max": 100, "default": 40},
+    {"name": "Time", "max": 3980, "default": 430},
+    {"name": "Sync", "max": 1, "default": 0},
+    {"name": "Trail", "max": 1, "default": 0}
+  ]
+}

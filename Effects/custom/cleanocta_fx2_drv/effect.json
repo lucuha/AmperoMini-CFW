@@ -1,0 +1,27 @@
+{
+  "name": "CleanOcta",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../cleanocta_fx1/clean_octa.c"
+  ],
+  "rewrite_of": "FX2_DRV/29_CleanOcta.bin",
+  "params": [
+    {
+      "name": "Low Oct",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "High Oct",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Dry",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

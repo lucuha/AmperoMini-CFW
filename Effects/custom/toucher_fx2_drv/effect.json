@@ -1,0 +1,37 @@
+{
+  "name": "Toucher",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../toucher_fx1/toucher.c"
+  ],
+  "rewrite_of": "FX2_DRV/24_Toucher.bin",
+  "params": [
+    {
+      "name": "Sens",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Range",
+      "max": 100,
+      "default": 80
+    },
+    {
+      "name": "Q",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 100
+    },
+    {
+      "name": "Mode",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

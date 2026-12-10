@@ -1,0 +1,42 @@
+{
+  "name": "SuperStarClean",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/06_SuperStarClean.bin",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 37
+    },
+    {
+      "name": "Presence",
+      "max": 100,
+      "default": 66
+    },
+    {
+      "name": "Master",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Middle",
+      "max": 100,
+      "default": 40
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 67
+    }
+  ]
+}

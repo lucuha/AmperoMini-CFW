@@ -1,0 +1,42 @@
+{
+  "name": "Marshell45Plus",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/15_Marshell45Plus.bin",
+  "params": [
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "Presence",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Output",
+      "max": 100,
+      "default": 37
+    },
+    {
+      "name": "Bass",
+      "max": 100,
+      "default": 36
+    },
+    {
+      "name": "Middle",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Treble",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

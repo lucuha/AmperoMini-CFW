@@ -1,0 +1,202 @@
+#! armcc -E
+/*
+ * 为 DSP 链接器指定代码、数据及运行时存储区的布局。
+ * Specifies the placement of code, data and runtime memory regions for the DSP linker.
+ *
+ * Copyright 2016 Freescale Semiconductor, Inc.
+ * Copyright 2016-2017 NXP
+ * Redistribution and use in source and binary forms, with or without modification,
+ * are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this list
+ * of conditions and the following disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice, this
+ * list of conditions and the following disclaimer in the documentation and/or
+ * other materials provided with the distribution.
+ *
+ * 3. Neither the name of the copyright holder nor the names of its
+ * contributors may be used to endorse or promote products derived from this
+ * software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ * ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+#include "memory_layout.h"
+
+#if (defined(__stack_size__))
+  #define Stack_Size                   __stack_size__
+#else
+  #define Stack_Size                   0x0800
+#endif
+
+#if (defined(__heap_size__))
+  #define Heap_Size                    __heap_size__
+#else
+  #define Heap_Size                    0x0800
+#endif
+
+LOAD_ROM ITCM_Start_Adders	
+{
+	VECTOR_ROM_MP_0x00000000 vort_start vort_size
+	{
+		*.o (RESET,+FIRST)
+	}
+	Firmware_ROM_Name Firmware_ROM_start	Firmware_ROM_size
+	{
+		*(InRoot$$Sections)
+		.ANY
+	}	
+	FX1_ROM_Name	FX1_ROM_start	FX1_ROM_size
+	{
+		* (FX1_ROM)
+	}
+	FX2_DRV_ROM_Name	FX2_DRV_ROM_start	FX2_DRV_ROM_size
+	{
+		* (FX2_DRV_ROM)
+	}
+	AMP_ROM_Name	AMP_ROM_start	AMP_ROM_size
+	{
+		* (AMP_ROM)
+	}
+	NR_ROM_Name	NR_ROM_start	NR_ROM_size
+	{
+		* (NR_ROM)
+	}
+	IR_CAB_ROM_Name	IR_CAB_ROM_start	IR_CAB_ROM_size
+	{
+		* (IR_CAB_ROM)
+	}
+	EQ_ROM_Name	EQ_ROM_start	EQ_ROM_size
+	{
+		* (EQ_ROM)
+	}
+	FX3_MOD_ROM_Name	FX3_MOD_ROM_start	FX3_MOD_ROM_size
+	{
+		* (FX3_MOD_ROM)
+	}
+	DLY_ROM_Name	DLY_ROM_start	DLY_ROM_size
+	{
+		* (DLY_ROM)
+	}
+	REVB_ROM_Name	REVB_ROM_start	REVB_ROM_size
+	{
+		* (REVB_ROM)
+		cloud.o(+RO)
+	}
+
+	LOOP_ROM_Name	LOOP_ROM_start	LOOP_ROM_size
+	{
+		* (LOOP_ROM)
+	}
+
+	ARM_LIB_HEAP HEAP_RAM_start EMPTY HEAP_RAM_size 
+	{
+	}
+	ARM_LIB_STACK STACK_RAM_start+STACK_RAM_size EMPTY -STACK_RAM_size 
+	{
+	}
+	Firmware_RAM_Name	Firmware_RAM_start	Firmware_RAM_size
+	{
+		.ANY (+RW +ZI)
+	}
+
+	FX1_RAM_Name	FX1_RAM_start	FX1_RAM_size
+	{
+		* (FX1_RAM)
+	}
+	FX2_DRV_RAM_Name	FX2_DRV_RAM_start	FX2_DRV_RAM_size
+	{
+		* (FX2_DRV_RAM)
+	}
+	AMP_RAM_Name	AMP_RAM_start	AMP_RAM_size
+	{
+		* (AMP_RAM)
+	}
+	NR_RAM_Name	NR_RAM_start	NR_RAM_size
+	{
+		* (NR_RAM)
+	}
+	IR_CAB_RAM_Name	IR_CAB_RAM_start	IR_CAB_RAM_size
+	{
+		* (IR_CAB_RAM)
+	}
+	EQ_RAM_Name	EQ_RAM_start	EQ_RAM_size
+	{
+		* (EQ_RAM)
+	}
+	FX3_MOD_RAM_Name	FX3_MOD_RAM_start	FX3_MOD_RAM_size
+	{
+		* (FX3_MOD_RAM)
+	}
+	DLY_RAM_Name	DLY_RAM_start	DLY_RAM_size
+	{
+		* (DLY_RAM)
+	}
+	REVB_RAM_Name	REVB_RAM_start	REVB_RAM_size
+	{
+		* (REVB_RAM)
+		cloud.o(+RW +ZI)
+	}
+
+	LOOP_RAM_Name	LOOP_RAM_start	LOOP_RAM_size
+	{
+		* (LOOP_RAM)
+	}
+}
+
+LOAD_ROM2 SDRAM_Start_Adders	
+{
+	VOIDEO_MEMORY_SDRAM_Name_0x800000000	VOIDEO_MEMORY_start	VOIDEO_MEMORY_size
+	{
+		*.o (+RO-DATA)
+	}
+	ALGOR_MEMORY_SDRAM_Name	ALGOR_MEMORY_start	ALGOR_MEMORY_size
+	{
+		* (ALGOR_MEMORY_SDRAM)
+	}
+	FX2_DRV_MEMORY_SDRAM_Name	FX2_DRV_MEMORY_start	FX2_DRV_MEMORY_size
+	{
+		* (FX2_DRV_MEMORY_SDRAM)
+	}
+
+	DLAY_MEMORY_SDRAM_Name	DLAY_MEMORY_start	DLAY_MEMORY_size
+	{
+		* (DLAY_MEMORY_SDRAM)
+	}
+	REVB_MEMORY_SDRAM_Name	REVB_MEMORY_start	REVB_MEMORY_size
+	{
+		* (REVB_MEMORY_SDRAM)
+	}
+	FX1_MEMORY_SDRAM_Name	FX1_MEMORY_start	FX1_MEMORY_size
+	{
+		* (FX1_MEMORY_SDRAM)
+	}
+
+	LOOP_MEMORY_SDRAM_Name	LOOP_MEMORY_start	LOOP_MEMORY_size
+	{
+		* (LOOP_MEMORY_SDRAM)
+	}
+
+    AMP_MEMORY_SDRAM_Name	AMP_MEMORY_start	AMP_MEMORY_size
+	{
+		* (AMP_MEMORY_SDRAM)
+	}	 
+
+    ALL_OCRAM_Name OCRAM_Start_Adders OCRAM_TOTAL_SIZE
+    {
+		* (NonCacheable.init)
+		* (NonCacheable)   
+        .ANY (+RW +ZI)        
+		* (NoCacheRam.LSPI)
+    }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "GreenPhaser",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "../greenphaser_fx1/green_phaser.c"
+  ],
+  "rewrite_of": "FX3_MOD/13_GreenPhaser.bin",
+  "params": [
+    {
+      "name": "Depth",
+      "max": 100,
+      "default": 80
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 40
+    },
+    {
+      "name": "Sync",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

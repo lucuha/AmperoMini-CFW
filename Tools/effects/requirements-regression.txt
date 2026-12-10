@@ -1,0 +1,2 @@
+# Optional emulator/tests only. The firmware build does not require Python packages.
+unicorn==2.1.3

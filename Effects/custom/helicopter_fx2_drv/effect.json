@@ -1,0 +1,27 @@
+{
+  "name": "Helicopter",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../helicopter_fx1/helicopter.c"
+  ],
+  "rewrite_of": "FX2_DRV/49_Helicopter.bin",
+  "params": [
+    {
+      "name": "Depth",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "Sync",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

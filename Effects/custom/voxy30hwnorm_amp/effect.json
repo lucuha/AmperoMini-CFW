@@ -1,0 +1,32 @@
+{
+  "name": "Voxy30HWNorm",
+  "groups": [
+    "AMP"
+  ],
+  "sources": [
+    "amp.c"
+  ],
+  "rewrite_of": "AMP/03_Voxy30HWNorm.bin",
+  "params": [
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 25
+    },
+    {
+      "name": "Tone Cut",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Master",
+      "max": 100,
+      "default": 80
+    },
+    {
+      "name": "Bright",
+      "max": 1,
+      "default": 1
+    }
+  ]
+}

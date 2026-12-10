@@ -1,0 +1,27 @@
+{
+  "name": "Enhancer",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../enhancer_fx1/enhancer.c"
+  ],
+  "rewrite_of": "FX2_DRV/20_Enhancer.bin",
+  "params": [
+    {
+      "name": "+3dB",
+      "max": 1,
+      "default": 1
+    },
+    {
+      "name": "Bright",
+      "max": 1,
+      "default": 1
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 30
+    }
+  ]
+}

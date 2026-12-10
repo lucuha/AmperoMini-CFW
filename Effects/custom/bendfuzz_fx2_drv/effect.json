@@ -1,0 +1,22 @@
+{
+  "name": "BendFuzz",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../bendfuzz_fx1/fuzz.c"
+  ],
+  "rewrite_of": "FX2_DRV/06_BendFuzz.bin",
+  "params": [
+    {
+      "name": "Fuzz",
+      "max": 100,
+      "default": 80
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 40
+    }
+  ]
+}

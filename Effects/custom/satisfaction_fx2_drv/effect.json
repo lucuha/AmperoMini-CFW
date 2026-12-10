@@ -1,0 +1,32 @@
+{
+  "name": "Satisfaction",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../satisfaction_fx1/satisfaction.c"
+  ],
+  "rewrite_of": "FX2_DRV/32_Satisfaction.bin",
+  "params": [
+    {
+      "name": "Saturation",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Output",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "High Cut",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

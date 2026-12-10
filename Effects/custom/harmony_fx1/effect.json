@@ -1,0 +1,37 @@
+{
+  "name": "Harmony",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "harmony.c"
+  ],
+  "rewrite_of": "FX1/14_Harmony.bin",
+  "params": [
+    {
+      "name": "Hi Pitch",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "Low Pitch",
+      "max": 24,
+      "default": 12
+    },
+    {
+      "name": "Dry",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Hi Volume",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Low Volume",
+      "max": 100,
+      "default": 50
+    }
+  ]
+}

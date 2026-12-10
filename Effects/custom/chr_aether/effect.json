@@ -1,0 +1,117 @@
+{
+  "name": "CHR Aether",
+  "groups": [
+    "REVB"
+  ],
+  "sources": [
+    "aether.c"
+  ],
+  "params": [
+    {
+      "name": "MIX",
+      "max": 100,
+      "default": 40
+    },
+    {
+      "name": "SPACE",
+      "max": 100,
+      "default": 75
+    },
+    {
+      "name": "DECAY +5",
+      "max": 595,
+      "default": 175
+    },
+    {
+      "name": "COLOR",
+      "max": 100,
+      "default": 55
+    },
+    {
+      "name": "DELAY +10",
+      "max": 580,
+      "default": 310
+    },
+    {
+      "name": "SPREAD",
+      "max": 100,
+      "default": 75
+    },
+    {
+      "name": "FEEDBK",
+      "max": 100,
+      "default": 55
+    },
+    {
+      "name": "MOD",
+      "max": 100,
+      "default": 25
+    },
+    {
+      "name": "PITCH",
+      "max": 24,
+      "default": 24,
+      "labels": [
+        "-12",
+        "-11",
+        "-10",
+        "-9",
+        "-8",
+        "-7",
+        "-6",
+        "-5",
+        "-4",
+        "-3",
+        "-2",
+        "-1",
+        "0",
+        "+1",
+        "+2",
+        "+3",
+        "+4",
+        "+5",
+        "+6",
+        "+7",
+        "+8",
+        "+9",
+        "+10",
+        "+11",
+        "+12"
+      ]
+    },
+    {
+      "name": "P.MIX",
+      "max": 100,
+      "default": 15
+    },
+    {
+      "name": "VOICES",
+      "max": 1,
+      "default": 1,
+      "labels": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "name": "DETUNE CT",
+      "max": 30,
+      "default": 8
+    },
+    {
+      "name": "DIFFUSE",
+      "max": 100,
+      "default": 75
+    },
+    {
+      "name": "SHIMMER",
+      "max": 100,
+      "default": 35
+    },
+    {
+      "name": "MOTION",
+      "max": 100,
+      "default": 30
+    }
+  ]
+}

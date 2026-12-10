@@ -1,0 +1,17 @@
+{
+  "name": "LiquidC",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "liquid_c.c"
+  ],
+  "rewrite_of": "FX2_DRV/39_LiquidC.bin",
+  "params": [
+    {
+      "name": "Mode",
+      "max": 3,
+      "default": 0
+    }
+  ]
+}

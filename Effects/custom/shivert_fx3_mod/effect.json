@@ -1,0 +1,32 @@
+{
+  "name": "ShiverT",
+  "groups": [
+    "FX3_MOD"
+  ],
+  "sources": [
+    "shiver_t.c"
+  ],
+  "rewrite_of": "FX3_MOD/11_ShiverT.bin",
+  "params": [
+    {
+      "name": "Sens",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 10
+    },
+    {
+      "name": "Output",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Sync",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

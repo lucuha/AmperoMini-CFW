@@ -1,0 +1,42 @@
+{
+  "name": "PathFilter",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "path_filter.c"
+  ],
+  "rewrite_of": "FX1/17_PathFilter.bin",
+  "params": [
+    {
+      "name": "Step 1",
+      "max": 100,
+      "default": 8
+    },
+    {
+      "name": "Step 2",
+      "max": 100,
+      "default": 27
+    },
+    {
+      "name": "Step 3",
+      "max": 100,
+      "default": 40
+    },
+    {
+      "name": "Step 4",
+      "max": 100,
+      "default": 77
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 10
+    },
+    {
+      "name": "Sync",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

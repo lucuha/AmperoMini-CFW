@@ -1,0 +1,17 @@
+{
+  "name": "SmartGate",
+  "groups": [
+    "FX2_DRV"
+  ],
+  "sources": [
+    "../smartgate_fx1/gate.c"
+  ],
+  "rewrite_of": "FX2_DRV/21_SmartGate.bin",
+  "params": [
+    {
+      "name": "Threshold",
+      "max": 255,
+      "default": 20
+    }
+  ]
+}

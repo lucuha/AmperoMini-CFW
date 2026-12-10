@@ -1,0 +1,47 @@
+{
+  "name": "CustomTrem",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "custom_trem.c"
+  ],
+  "rewrite_of": "FX1/50_CustomTrem.bin",
+  "params": [
+    {
+      "name": "Depth",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 20
+    },
+    {
+      "name": "Volume",
+      "max": 100,
+      "default": 80
+    },
+    {
+      "name": "Color",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Shape",
+      "max": 3,
+      "default": 0
+    },
+    {
+      "name": "Bias",
+      "max": 100,
+      "default": 50
+    },
+    {
+      "name": "Sync",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

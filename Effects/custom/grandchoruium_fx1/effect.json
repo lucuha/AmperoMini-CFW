@@ -1,0 +1,32 @@
+{
+  "name": "GrandChoruium",
+  "groups": [
+    "FX1"
+  ],
+  "sources": [
+    "grand_choruium.c"
+  ],
+  "rewrite_of": "FX1/38_GrandChoruium.bin",
+  "params": [
+    {
+      "name": "Depth",
+      "max": 100,
+      "default": 70
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 10
+    },
+    {
+      "name": "E. Level",
+      "max": 100,
+      "default": 60
+    },
+    {
+      "name": "Sync",
+      "max": 1,
+      "default": 0
+    }
+  ]
+}

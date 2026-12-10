@@ -1,3 +1,5 @@
 # CHR Aether
 
-C11 port of [Chlorine Multi's AETHER v2](https://github.com/lucuha/luchlorine/blob/6025719a175131914e2b540b6be9b3261b01bc69/Firmware/Core/Inc/aether_dsp.hpp) by lucuha under the adjacent upstream public-domain declaration. The DSP primitives originate in [aether_primitives.hpp](https://github.com/lucuha/luchlorine/blob/6025719a175131914e2b540b6be9b3261b01bc69/Firmware/Core/Inc/aether_primitives.hpp), including the original ten-coefficient elliptic polyphase halfband filters. The [design record](https://github.com/lucuha/luchlorine/blob/6025719a175131914e2b540b6be9b3261b01bc69/docs/aether-design.md) has the references.
+C11 port of Chlorine Multi's AETHER v2 by lucuha under the adjacent upstream public-domain declaration. The DSP primitives originate in `aether_primitives.hpp`, including the original ten-coefficient elliptic polyphase halfband filters.
+
+Source revision: Chlorine Multi `6025719a175131914e2b540b6be9b3261b01bc69`.

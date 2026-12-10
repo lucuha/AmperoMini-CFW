@@ -67,7 +67,6 @@ performing until switching latency has been measured on the pedal.
 
 Firmware builds pack the weights at build time for the inference inner loop.
 The model format and the Windows/on-device setup above are unchanged.
-See the [optimization and test notes](../../Docs/cortex-m7-optimization.md).
 
 ## Verification for developers
 
@@ -86,7 +85,4 @@ NAM with zero-filled history on Apply; it does not prewarm the network as
 some desktop NAM runtimes do. Allow a brief settling period when comparing
 preset recall.
 
-References: the official [A2 example](https://github.com/sdatkinson/NeuralAmpModelerCore/blob/v0.5.2/example_models/A2.nam)
-and [NAM Core implementation](https://github.com/sdatkinson/NeuralAmpModelerCore/blob/2563c0fd4cb1f9ce457d89a761738ea15097e1f3/NAM/wavenet/a2_fast.cpp).
-
-See [oversampling and NAM rate conversion](../../Docs/oversampling-and-nam-src.md) for the filter comparison and Cortex-M7 benchmark.
+Reference: the [NAM Core implementation](https://github.com/sdatkinson/NeuralAmpModelerCore/blob/2563c0fd4cb1f9ce457d89a761738ea15097e1f3/NAM/wavenet/a2_fast.cpp).

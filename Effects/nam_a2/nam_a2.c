@@ -144,6 +144,45 @@ void nam_a2_process(NamA2Lite *s, const float *in, float *out, size_t frames)
 static inline void pair(float *restrict z, const float *x, const float *y,
                         const float *w, unsigned n, const float *bias)
 {
+#if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__ARM_FEATURE_FMA) && defined(__ARM_FP) && (__ARM_FP & 4) && defined(__GNUC__) && !defined(AMPERO_NAM_PORTABLE_PAIR)
+    /* M7 scalar FPv5: both tap matrices stay in s0..s17. Load/store each
+     * three-channel frame as one group. Within each channel the VFMA order
+     * is identical to the portable pair; there is no coefficient repacking.
+     * x, y, z and w are float-aligned (VLDM/VSTM require word alignment).
+     * The two seeds differ only in whether each frame starts from bias or z.
+     */
+#define NAM_PAIR_ASM(seed) \
+    "1:\n\t" \
+    "vldmia %[x]!, {s18-s20}\n\t" \
+    "vldmia %[y]!, {s21-s23}\n\t" \
+    seed \
+    "vfma.f32 s24,s0,s18\n\t"   "vfma.f32 s25,s3,s18\n\t"   "vfma.f32 s26,s6,s18\n\t" \
+    "vfma.f32 s24,s1,s19\n\t"   "vfma.f32 s25,s4,s19\n\t"   "vfma.f32 s26,s7,s19\n\t" \
+    "vfma.f32 s24,s2,s20\n\t"   "vfma.f32 s25,s5,s20\n\t"   "vfma.f32 s26,s8,s20\n\t" \
+    "vfma.f32 s24,s9,s21\n\t"   "vfma.f32 s25,s12,s21\n\t"  "vfma.f32 s26,s15,s21\n\t" \
+    "vfma.f32 s24,s10,s22\n\t"  "vfma.f32 s25,s13,s22\n\t"  "vfma.f32 s26,s16,s22\n\t" \
+    "vfma.f32 s24,s11,s23\n\t"  "vfma.f32 s25,s14,s23\n\t"  "vfma.f32 s26,s17,s23\n\t" \
+    "vstmia %[z]!, {s24-s26}\n\t" "subs %[n], %[n], #1\n\t" "bne 1b"
+#define NAM_PAIR_RW [x] "+&r"(x), [y] "+&r"(y), [z] "+&r"(z), [n] "+&r"(n)
+#define NAM_PAIR_CLOBBER "cc","memory","s0","s1","s2","s3","s4","s5","s6","s7","s8","s9", \
+    "s10","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26"
+    if (!n) return;
+    if (bias) {
+        __asm__ volatile (
+            "vldmia %[w], {s0-s17}\n\t" "vldmia %[bias], {s28-s30}\n\t"
+            NAM_PAIR_ASM("vmov.f32 s24,s28\n\t" "vmov.f32 s25,s29\n\t" "vmov.f32 s26,s30\n\t")
+            : NAM_PAIR_RW : [w] "r"(w), [bias] "r"(bias)
+            : NAM_PAIR_CLOBBER,"s28","s29","s30");
+    } else {
+        __asm__ volatile (
+            "vldmia %[w], {s0-s17}\n\t"
+            NAM_PAIR_ASM("vldmia %[z], {s24-s26}\n\t")
+            : NAM_PAIR_RW : [w] "r"(w) : NAM_PAIR_CLOBBER);
+    }
+#undef NAM_PAIR_ASM
+#undef NAM_PAIR_RW
+#undef NAM_PAIR_CLOBBER
+#else
     const float a0=w[0],a1=w[1],a2=w[2],a3=w[3],a4=w[4],a5=w[5],a6=w[6],a7=w[7],a8=w[8];
     const float b0=w[9],b1=w[10],b2=w[11],b3=w[12],b4=w[13],b5=w[14],b6=w[15],b7=w[16],b8=w[17];
     for (unsigned f=0; f<n; ++f,z+=3,x+=3,y+=3) {
@@ -156,6 +195,7 @@ static inline void pair(float *restrict z, const float *x, const float *y,
         o0+=b2*y[2]; o1+=b5*y[2]; o2+=b8*y[2];
         z[0]=o0; z[1]=o1; z[2]=o2;
     }
+#endif
 }
 
 static inline void single(float *restrict z, const float *x, const float *w, unsigned n)
@@ -176,9 +216,133 @@ static struct {
 } fast_work __attribute__((aligned(32)));
 #endif
 
-static inline float leaky(float v)
+/* Finish the layer in frame order. Keep the condition/residual coefficients
+ * in FP registers and move three channels together. VFMA order matches C;
+ * the compare/conditional multiply leaves zero and unordered inputs intact. */
+static inline void post_layer(const float *conv, const float *condition, float *sum,
+                             float *residual, const float *mix, unsigned n)
 {
-    return v<0.f?.01f*v:v;
+#if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__ARM_FEATURE_FMA) && defined(__ARM_FP) && (__ARM_FP & 4) && defined(__GNUC__) && !defined(AMPERO_NAM_PORTABLE_POST)
+    if (!n) return;
+    static const float slope=.01f;
+    __asm__ volatile (
+        "vldmia %[w], {s0-s14}\n\t"
+        "vldr s28, %[slope]\n\t"
+        "1:\n\t"
+        "vldmia %[conv]!, {s16-s18}\n\t"
+        "vldmia %[x]!, {s15}\n\t"
+        "vldmia %[sum], {s19-s21}\n\t"
+        "vldmia %[r], {s22-s24}\n\t"
+        "vfma.f32 s16,s0,s15\n\t"
+        "vfma.f32 s17,s1,s15\n\t"
+        "vfma.f32 s18,s2,s15\n\t"
+        "vcmp.f32 s16,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s16,s16,s28\n\t"
+        "vcmp.f32 s17,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s17,s17,s28\n\t"
+        "vcmp.f32 s18,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s18,s18,s28\n\t"
+        "vadd.f32 s19,s19,s16\n\t"
+        "vadd.f32 s20,s20,s17\n\t"
+        "vadd.f32 s21,s21,s18\n\t"
+        "vstmia %[sum]!, {s19-s21}\n\t"
+        "vmov.f32 s25,s12\n\t"
+        "vmov.f32 s26,s13\n\t"
+        "vmov.f32 s27,s14\n\t"
+        "vfma.f32 s25,s3,s16\n\t"
+        "vfma.f32 s26,s6,s16\n\t"
+        "vfma.f32 s27,s9,s16\n\t"
+        "vfma.f32 s25,s4,s17\n\t"
+        "vfma.f32 s26,s7,s17\n\t"
+        "vfma.f32 s27,s10,s17\n\t"
+        "vfma.f32 s25,s5,s18\n\t"
+        "vfma.f32 s26,s8,s18\n\t"
+        "vfma.f32 s27,s11,s18\n\t"
+        "vadd.f32 s22,s22,s25\n\t"
+        "vadd.f32 s23,s23,s26\n\t"
+        "vadd.f32 s24,s24,s27\n\t"
+        "vstmia %[r]!, {s22-s24}\n\t"
+        "subs %[n],%[n],#1\n\t" "bne 1b"
+        : [x] "+&r"(condition), [conv] "+&r"(conv), [sum] "+&r"(sum), [r] "+&r"(residual), [n] "+&r"(n)
+        : [w] "r"(mix), [slope] "m"(slope)
+        : "cc", "memory",
+          "s0","s1","s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","s12","s13","s14",
+          "s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s28");
+#else
+    const float *one=mix+3, *res=one+9;
+    /* Hoist weights and interleave three independent residual FMAs. */
+    const float m0=mix[0], m1=mix[1], m2=mix[2];
+    const float o00=one[0], o01=one[1], o02=one[2];
+    const float o10=one[3], o11=one[4], o12=one[5];
+    const float o20=one[6], o21=one[7], o22=one[8];
+    const float b0=res[0], b1=res[1], b2=res[2];
+    for(unsigned f=0;f<n;++f) {
+        const unsigned j=3*f;
+        const float x=condition[f];
+        float a0=conv[j]+m0*x, a1=conv[j+1]+m1*x, a2=conv[j+2]+m2*x;
+        if (a0<0.f) a0*=.01f;
+        if (a1<0.f) a1*=.01f;
+        if (a2<0.f) a2*=.01f;
+        sum[j]+=a0; sum[j+1]+=a1; sum[j+2]+=a2;
+        float r0=b0, r1=b1, r2=b2;
+        r0+=o00*a0; r1+=o10*a0; r2+=o20*a0;
+        r0+=o01*a1; r1+=o11*a1; r2+=o21*a1;
+        r0+=o02*a2; r1+=o12*a2; r2+=o22*a2;
+        residual[j]+=r0; residual[j+1]+=r1; residual[j+2]+=r2;
+    }
+#endif
+}
+
+/* Four FIR coefficients and their samples per load. Preserve the three
+ * independent accumulation chains and the order of all operations. */
+static inline float head_fir(const float *w, const float *h0, const float *h1,
+                             const float *h2)
+{
+    float y0=w[48], y1=0.f, y2=0.f;
+#if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__ARM_FEATURE_FMA) && defined(__ARM_FP) && (__ARM_FP & 4) && defined(__GNUC__) && !defined(AMPERO_NAM_PORTABLE_HEAD)
+    const float *w0=w, *w1=w+16, *w2=w+32;
+    unsigned groups=4; /* 16 coefficients, four at a time. */
+    __asm__ volatile (
+        "1:\n\t"
+        "vldmia %[w0]!, {s0-s3}\n\t"
+        "vldmia %[h0]!, {s4-s7}\n\t"
+        "vldmia %[w1]!, {s8-s11}\n\t"
+        "vldmia %[h1]!, {s12-s15}\n\t"
+        "vldmia %[w2]!, {s16-s19}\n\t"
+        "vldmia %[h2]!, {s20-s23}\n\t"
+        "vfma.f32 %[y0],s0,s4\n\t" "vfma.f32 %[y1],s8,s12\n\t" "vfma.f32 %[y2],s16,s20\n\t"
+        "vfma.f32 %[y0],s1,s5\n\t" "vfma.f32 %[y1],s9,s13\n\t" "vfma.f32 %[y2],s17,s21\n\t"
+        "vfma.f32 %[y0],s2,s6\n\t" "vfma.f32 %[y1],s10,s14\n\t" "vfma.f32 %[y2],s18,s22\n\t"
+        "vfma.f32 %[y0],s3,s7\n\t" "vfma.f32 %[y1],s11,s15\n\t" "vfma.f32 %[y2],s19,s23\n\t"
+        "subs %[n],%[n],#1\n\t" "bne 1b"
+        : [w0] "+&r"(w0), [w1] "+&r"(w1), [w2] "+&r"(w2),
+          [h0] "+&r"(h0), [h1] "+&r"(h1), [h2] "+&r"(h2), [n] "+&r"(groups),
+          [y0] "+&t"(y0), [y1] "+&t"(y1), [y2] "+&t"(y2)
+        :
+        : "cc", "memory", "s0","s1","s2","s3","s4","s5","s6","s7","s8","s9","s10","s11",
+                           "s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23");
+#else
+    for(unsigned k=0;k<16;++k) {
+        y0+=w[k]*h0[k];
+        y1+=w[16+k]*h1[k];
+        y2+=w[32+k]*h2[k];
+    }
+#endif
+    return ((y0+y1)+y2)*w[49];
+}
+
+/* Ring updates always copy a word-aligned whole number of 3ch frames. */
+static inline void copy_frames(float *restrict d, const float *restrict src, unsigned n)
+{
+#if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__GNUC__) && !defined(AMPERO_NAM_PORTABLE_RING)
+    if (!n) return;
+    __asm__ volatile (
+        "1:\n\t"
+        "ldmia %[src]!, {r4-r6}\n\t"
+        "stmia %[dst]!, {r4-r6}\n\t"
+        "subs %[n],%[n],#1\n\t" "bne 1b"
+        : [dst] "+&r"(d), [src] "+&r"(src), [n] "+&r"(n)
+        : : "cc", "memory", "r4", "r5", "r6");
+#else
+    memcpy(d,src,3*n*sizeof(float));
+#endif
 }
 
 static void batch(NamA2Lite *s, const float *in, float *out, unsigned n)
@@ -218,22 +382,22 @@ static void batch(NamA2Lite *s, const float *in, float *out, unsigned n)
         }
         const unsigned pos=s->pos[l], space=len-pos;
         unsigned run=n<space?n:space;
-        memcpy(h+3*pos,residual,3*run*sizeof(float));
+        copy_frames(h+3*pos,residual,run);
         if (run<n) {
             const unsigned wrap=n-run; /* At most NAM_BATCH-1. */
-            memcpy(h,residual+3*run,3*wrap*sizeof(float));
-            memcpy(h+3*len,residual+3*run,3*wrap*sizeof(float));
+            copy_frames(h,residual+3*run,wrap);
+            copy_frames(h+3*len,residual+3*run,wrap);
         }
         /* The mirror was zeroed at init. Refresh only the part overwritten
          * above, preserving the contiguous read window near the ring end. */
         if (pos<NAM_BATCH-1) {
             const unsigned available=NAM_BATCH-1-pos;
             const unsigned mirror_run=run<available?run:available;
-            memcpy(h+3*(len+pos),residual,3*mirror_run*sizeof(float));
+            copy_frames(h+3*(len+pos),residual,mirror_run);
         }
         unsigned next=pos+n;
         s->pos[l]=next<len?next:next-len;
-        const float *bias=w+9*k,*mix=bias+3,*one=mix+3,*res=one+9;
+        const float *bias=w+9*k,*mix=bias+3;
         unsigned t=pos+len-(k-1)*d;
         if(t>=len)t-=len;
         unsigned other=t+d;
@@ -250,27 +414,8 @@ static void batch(NamA2Lite *s, const float *in, float *out, unsigned n)
             if(t>=len)t-=len;
         }
         if(tap<k) single(conv,h+3*t,w+9*tap,n);
-        /* Hoist weights and interleave three independent residual FMAs. */
-        const float m0=mix[0], m1=mix[1], m2=mix[2];
-        const float o00=one[0], o01=one[1], o02=one[2];
-        const float o10=one[3], o11=one[4], o12=one[5];
-        const float o20=one[6], o21=one[7], o22=one[8];
-        const float b0=res[0], b1=res[1], b2=res[2];
-        for(unsigned f=0;f<n;++f) {
-            const unsigned j=3*f;
-            const float x=condition[f];
-            float a0=conv[j]+m0*x, a1=conv[j+1]+m1*x, a2=conv[j+2]+m2*x;
-            a0=leaky(a0);
-            a1=leaky(a1);
-            a2=leaky(a2);
-            sum[j]+=a0; sum[j+1]+=a1; sum[j+2]+=a2;
-            float r0=b0, r1=b1, r2=b2;
-            r0+=o00*a0; r1+=o10*a0; r2+=o20*a0;
-            r0+=o01*a1; r1+=o11*a1; r2+=o21*a1;
-            r0+=o02*a2; r1+=o12*a2; r2+=o22*a2;
-            residual[j]+=r0; residual[j+1]+=r1; residual[j+2]+=r2;
-        }
-        w=res+3;
+        post_layer(conv, condition, sum, residual, mix, n);
+        w=mix+15;
     }
 #ifdef AMPERO_NAM_FAST_DATA
     float (*head)[32]=fast_head;
@@ -285,13 +430,7 @@ static void batch(NamA2Lite *s, const float *in, float *out, unsigned n)
         const float *const h0=head[0]+p, *const h1=head[1]+p, *const h2=head[2]+p;
         /* Mirrored planar rings give each channel a contiguous FIR window.
          * Each sum is independent so the FPU can overlap the three chains. */
-        float y0=w[48], y1=0.f, y2=0.f;
-        for(unsigned k=0;k<16;++k) {
-            y0+=w[k]*h0[k];
-            y1+=w[16+k]*h1[k];
-            y2+=w[32+k]*h2[k];
-        }
-        const float y=((y0+y1)+y2)*w[49];
+        const float y=head_fir(w,h0,h1,h2);
         out[f]=isfinite(y)?y:0.f;
     }
     s->head_pos=p;

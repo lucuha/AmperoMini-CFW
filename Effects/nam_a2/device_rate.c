@@ -26,9 +26,43 @@ static inline float convolve(const float *history, unsigned pos, unsigned ring, 
     const unsigned oldest = (pos - NAM_SRC_TAPS) & (ring - 1u);
     const float *first = history + oldest;
     float result = 0.f;
+#if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__ARM_FEATURE_FMA) && defined(__ARM_FP) && (__ARM_FP & 4) && defined(__GNUC__) && !defined(AMPERO_NAM_PORTABLE_SRC)
+    /* The newest sample is at the top of the window. Walk the history
+     * backwards in groups of eight, but retain the reference FMA order. */
+    _Static_assert(NAM_SRC_TAPS == 32, "SRC kernel assumes 32 taps");
+    const float *last=first+NAM_SRC_TAPS;
+    unsigned groups=4;
+    __asm__ volatile (
+        "1:\n\t"
+        "vldmia %[c]!, {s0-s7}\n\t"
+        "vldmdb %[h]!, {s8-s15}\n\t"
+        "vfma.f32 %[r],s0,s15\n\t"
+        "vfma.f32 %[r],s1,s14\n\t"
+        "vfma.f32 %[r],s2,s13\n\t"
+        "vfma.f32 %[r],s3,s12\n\t"
+        "vfma.f32 %[r],s4,s11\n\t"
+        "vfma.f32 %[r],s5,s10\n\t"
+        "vfma.f32 %[r],s6,s9\n\t"
+        "vfma.f32 %[r],s7,s8\n\t"
+        "subs %[n],%[n],#1\n\t" "bne 1b"
+        : [c] "+&r"(coeffs), [h] "+&r"(last), [n] "+&r"(groups), [r] "+&t"(result)
+        :
+        : "cc", "memory","s0","s1","s2","s3","s4","s5","s6","s7",
+                         "s8","s9","s10","s11","s12","s13","s14","s15");
+#else
     for (unsigned i = 0; i < NAM_SRC_TAPS; ++i)
         result += coeffs[i] * first[NAM_SRC_TAPS - 1u - i];
+#endif
     return result;
+}
+
+/* up_phase is always in [0, 159]. Adding 147 crosses at most one
+ * interval, so a comparison and subtraction replace quotient/remainder. */
+static inline void advance_up(NamA2Device *s)
+{
+    const unsigned next=s->up_phase+147u;
+    s->next_in=next>=160u;
+    s->up_phase=next-160u*s->next_in;
 }
 
 int nam_a2_device_init(NamA2Device *state, const float *weights, size_t count)
@@ -58,9 +92,7 @@ float nam_a2_device_tick(NamA2Device *s, float input)
         float x = convolve(s->input, s->in_pos, NAM_SRC_INPUT_RING, nam_src_up[s->up_phase]), y = 0.f;
         nam_a2_process(&s->model, &x, &y, 1);
         s->out_pos = push(s->output, s->out_pos, NAM_SRC_OUTPUT_RING, y);
-        unsigned next = s->up_phase + 147;
-        s->next_in = next / 160;
-        s->up_phase = next % 160;
+        advance_up(s);
     }
     /* Last generated index is ceil((n+1)*160/147)-1. Subtract
        ceil((r+160)/147)-1 to reach floor(n*160/147), r=n*160 % 147. */
@@ -93,9 +125,7 @@ void nam_a2_device_stereo(NamA2Device *s,float *samples,unsigned frames)
             unsigned begin=count;
             while(!s->next_in) {
                 model_in[count++]=convolve(s->input,s->in_pos,NAM_SRC_INPUT_RING,nam_src_up[s->up_phase]);
-                unsigned next=s->up_phase+147;
-                s->next_in=next/160;
-                s->up_phase=next%160;
+                advance_up(s);
             }
             counts[i]=(uint8_t)(count-begin);
             --s->next_in;

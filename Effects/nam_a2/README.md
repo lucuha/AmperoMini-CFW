@@ -65,8 +65,17 @@ performing until switching latency has been measured on the pedal.
 
 ## Cortex-M7 performance
 
-Firmware builds pack the weights at build time for the inference inner loop.
-The model format and the Windows/on-device setup above are unchanged.
+The upload tool packs model weights for the inference loop. The tuned
+Cortex-M7 firmware groups loads and stores in the convolution, activation,
+output FIR, and history-copy paths. The polyphase converter still uses
+the same coefficients, latency, and 44.1/48 kHz rates. The model format,
+upload procedure, and saved NAM slots are unchanged.
+
+The optimization was checked against the previous implementation with
+synthetic model/stream tests. The Cortex-M7 hot paths retain their
+per-accumulator operation order. Compare actual pedal DSP usage with
+the same NAM model and chain; emulated instruction counts do not
+measure real-time margin on the device.
 
 ## Verification for developers
 

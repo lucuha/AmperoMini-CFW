@@ -3246,7 +3246,32 @@ static uint8_t flex_spi_nam(uint16_t token,unsigned model)
 }
 #endif
 
+uint8_t ADSP_FlexUsage(FlexUsage *usage)
+{
+    if (!flex_spi_transfer(FLEX_WIRE_USAGE,NULL,0)) return 0;
+    const uint8_t *p = SPI_RecPack + MIDI_HEAD_SIZE;
+    if (p[0] != FLEX_USAGE_VERSION && p[0] != FLEX_USAGE_DIAG_VERSION) return 0;
+    for (unsigned n = 1; n <= 4; ++n)
+        if (p[n] > 100u && p[n] != FLEX_USAGE_UNAVAILABLE) return 0;
+    *usage = (FlexUsage){.audio=p[1], .code=p[2], .state=p[3], .history=p[4]};
+    if (p[0] == FLEX_USAGE_DIAG_VERSION) {
+        usage->diagnostics = 1;
+        usage->load = flex_spi_read(p+5);
+        usage->nam = flex_spi_read(p+9);
+        usage->other = flex_spi_read(p+13);
+    }
+    return 1;
+}
+
 static uint16_t flex_token, flex_active_token;
+
+uint16_t ADSP_FlexLearnDone(void)
+{
+    if(!flex_active_token || !flex_spi_transfer(FLEX_WIRE_LEARN_STATUS,NULL,0)) return 0;
+    const uint8_t *p=SPI_RecPack+MIDI_HEAD_SIZE;
+    if(flex_spi_read(p)!=flex_active_token) return 0;
+    return (p[4]&15u) | ((p[5]&15u)<<4) | ((p[6]&1u)<<8);
+}
 
 static uint16_t flex_next_token(void)
 {

@@ -45,6 +45,7 @@ static unsigned adjust_return, adjust_step_before, adjust_first, adjust_page;
 static unsigned home_request, home_control, home_bind;
 static FlexSwipe value_swipe;
 static unsigned swipe_start, swipe_dirty, preview_sent, swipe_knob;
+static uint16_t learn_seen[FLEX_WIRE_SLOTS];
 static uint32_t swipe_time;
 static FlexWireSlot adjust_audible;
 #endif
@@ -865,6 +866,7 @@ static void released(WM_HWIN h, int id)
     if (GetBankNum()!=draft_bank && id!=BACK) {
         if(home_control) { FlexScreenClose(); return; }
         draft_bank=GetBankNum();
+        FlexPrimaryLearnUpdate(NULL,learn_seen);
         draft_status=FlexPrimaryGetDraft(&draft);
         if(draft_status!=FLEX_WIRE_OK) FlexPresetInit(&draft,0);
         selected=parameter=0; library=0; picker=EDIT;
@@ -916,7 +918,10 @@ static void released(WM_HWIN h, int id)
     case APPLY:
         rc=FlexPresetApply(&draft);
 #ifdef AMPERO_FLEX_PRIMARY
-        if (rc==FLEX_WIRE_OK) draft_status=FLEX_WIRE_OK;
+        if (rc==FLEX_WIRE_OK) {
+            draft_status=FlexPrimaryGetDraft(&draft);
+            FlexPrimaryLearnUpdate(NULL,learn_seen);
+        }
         msg=FlexPrimaryCurrentWritable() ? "Applied. Save patch to keep it."
                                          : "Applied. Factory patch is read-only.";
 #else
@@ -976,7 +981,23 @@ static void released(WM_HWIN h, int id)
 #ifdef AMPERO_FLEX_PRIMARY
 void FlexScreenTick(uint32_t now)
 {
-    if(!win || !swipe_dirty || (uint32_t)(now-swipe_time)<30) return;
+    if(!win || GetBankNum()!=draft_bank) return;
+    unsigned done=FlexPrimaryLearnUpdate(&draft,learn_seen);
+    if(done) {
+        unsigned k=FlexLearnKnob(draft.slots[selected].category,draft.slots[selected].model);
+        if((done&(1u<<selected)) && k<FLEX_WIRE_KNOBS) {
+            if(picker==ADJUST) {
+                adjust_before[k]=0;
+                adjust_audible.knobs[k]=0;
+            }
+            if(value_swipe.state!=FLEX_SWIPE_IDLE && swipe_knob==k) {
+                swipe_dirty=0;
+                value_swipe.state=FLEX_SWIPE_IGNORE;
+            }
+        }
+        refresh(win);
+    }
+    if(!swipe_dirty || (uint32_t)(now-swipe_time)<30) return;
     swipe_dirty=0;
     swipe_time=now;
     if(GetBankNum()!=draft_bank) return;
@@ -1049,6 +1070,7 @@ void FlexScreenOpen(void)
     home_control=home_request;
     home_request=0;
     draft_bank=GetBankNum();
+    FlexPrimaryLearnUpdate(NULL,learn_seen);
     draft_status=FlexPrimaryGetDraft(&draft);
     if(home_control && draft_status!=FLEX_WIRE_OK) return;
     if (draft_status!=FLEX_WIRE_OK) FlexPresetInit(&draft,0);

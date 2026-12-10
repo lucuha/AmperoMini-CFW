@@ -2,7 +2,7 @@
 
 Unofficial, non-commercial custom firmware for the Hotone Ampero Mini. This project is not produced, tested, endorsed or supported by Hotone. For the original firmware source, visit [Hotone's repository](https://github.com/hotonelabs/AmperoMini).
 
-Free Chain makes the nine effect slots independently assignable. This build adds touch editing and Home shortcuts, a native tuner, a USB bank for 25 user IRs and 10 NAM A2 Lite models, and a selection of Chlorine-derived effects. No model weights, ready-to-flash firmware, or USB updater package are included.
+Free Chain makes the nine effect slots independently assignable. This build adds touch editing and Home shortcuts, a native tuner, a USB bank for 25 user IRs and 10 NAM A2 Lite models, and a selection of Chlorine-derived effects. Noise Red can retain its learned profile across power cycles. Global → About shows DSP and Free Chain memory usage. No model weights, ready-to-flash firmware, or USB updater package are included.
 
 ![Ampero Mini V2.2 vs. AmperoMini-CFW (Japanese)](vanilla-comparison-ja.png)
 

@@ -53,7 +53,13 @@ struct CabinetIRState {
 #define CABINET_IR_BIQUAD_COEFFS 5
 #define CABINET_IR_MIC_TYPE_NONE 0xffffu
 
+#ifdef AMPERO_NAM_FAST_DATA
+/* Keep this fallback object out of DTCM in Free Chain builds. Free Chain
+ * cabinets own their own storage and never access the legacy instance. */
+static struct CabinetIRState legacy_cab __attribute__((section(".nam_bulk_bss")));
+#else
 static struct CabinetIRState legacy_cab;
+#endif
 static const float fs_1 = 2.267573696e-5f;
 extern int32_t IR_wav_data[1024];
 

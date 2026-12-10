@@ -23,6 +23,9 @@
 #include "fsl_src.h"
 
 #include "audio_pendsv.h"
+#ifdef AMPERO_FLEX_CHAIN
+#include "noise_profile_store.h"
+#endif
 
 #include "lpspi1_dma_slave.h"
 #include "spi_audio_master.h"
@@ -52,7 +55,10 @@ int main(void)
 	HardwareParamterInit();	
 
 	ProcessInit();
-	InitFlexSpi();
+	uint8_t flash_status = InitFlexSpi();
+#ifdef AMPERO_FLEX_CHAIN
+	if (!flash_status) NrProfileBoot();
+#endif
 	Init_PendSV();
 	sys_init();
 
@@ -69,5 +75,10 @@ int main(void)
 	while(1)
 	{
 		MIDI_parse();
+#ifdef AMPERO_FLEX_CHAIN
+		if (!flash_status) NrProfileService();
+#else
+		(void)flash_status;
+#endif
 	}
 }

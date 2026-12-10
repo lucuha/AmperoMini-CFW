@@ -163,9 +163,16 @@ static void updateLearn(uint32_t b,float d,uint32_t count){
     st.learnEstimate_[b]=am_maxf(st.learnEstimate_[b],1e-12f);st.learnPeak_[b]=am_maxf(st.learnPeak_[b],1e-12f);
   }
 
+#ifdef AMPERO_FLEX_OVERLAY
+static unsigned profileDirty;
+#endif
 static void finishLearning(void){for(uint32_t b=0;b<kBands;++b){st.noisePower_[b]=st.learnedPower_[b]=st.learnEstimate_[b]+1e-12f;st.peakRatio_[b]=am_clampf(st.learnPeak_[b]/(st.noisePower_[b]*kPeakReference),1,8);
     if(st.learnSubwindow_>0){st.minRef_[b]=median(st.learnMin_[b],st.learnSubwindow_);st.shapeRef_[b]=median(st.learnShape_[b],st.learnSubwindow_);}else st.minRef_[b]=st.shapeRef_[b]=0;}
-    resetWindows();st.learning_=false;st.learned_=st.hasProfile_=true;prepareBands();}
+    resetWindows();st.learning_=false;st.learned_=st.hasProfile_=true;prepareBands();
+#ifdef AMPERO_FLEX_OVERLAY
+    profileDirty=1;
+#endif
+}
 
 static void reset(void) {
     st.reduction_=st.reductionTarget_; st.sensitivity_=st.sensitivityTarget_; st.releaseRate_=st.releaseTarget_;
@@ -330,4 +337,29 @@ static void process(float *d,uint16_t n,volatile uint16_t *k,uint8_t *mode,uint8
         if(st.learning_&&++st.learnCount_>=st.learnSamples_)finishLearning();
     }
 }
-AMPERO_EFFECT(init,process);
+#ifdef AMPERO_FLEX_OVERLAY
+static unsigned profile(float *data, unsigned restore)
+{
+    if (!data) { profileDirty=0; return NR_PROFILE_NOISE_RED; }
+    if (restore) {
+        if (!NrProfileValid(NR_PROFILE_NOISE_RED,data)) return 0;
+        memcpy(st.learnedPower_,data,sizeof st.learnedPower_);
+        memcpy(st.noisePower_,data,sizeof st.noisePower_);
+        memcpy(st.peakRatio_,data+8,sizeof st.peakRatio_);
+        memcpy(st.minRef_,data+16,sizeof st.minRef_);
+        memcpy(st.shapeRef_,data+24,sizeof st.shapeRef_);
+        st.learned_=st.hasProfile_=true;
+        prepareBands();
+    } else {
+        if (!profileDirty) return 0;
+        memcpy(data,st.learnedPower_,sizeof st.learnedPower_);
+        memcpy(data+8,st.peakRatio_,sizeof st.peakRatio_);
+        memcpy(data+16,st.minRef_,sizeof st.minRef_);
+        memcpy(data+24,st.shapeRef_,sizeof st.shapeRef_);
+        profileDirty=0;
+    }
+    return NR_PROFILE_NOISE_RED;
+}
+_Static_assert((int)kBands==NR_NOISE_RED_BANDS,"profile schema");
+#endif
+AMPERO_PROFILE_EFFECT(init,process,profile);

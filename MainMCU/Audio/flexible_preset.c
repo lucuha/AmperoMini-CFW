@@ -12,6 +12,9 @@
 static FlexWireChain primary_chain;
 static uint8_t primary_ready;
 static unsigned primary_uncertain;
+static uint16_t learn_generation[FLEX_WIRE_SLOTS];
+static uint32_t learn_poll;
+
 #endif
 #ifdef AMPERO_NAM_BANK
 #include "nam_bank.h"
@@ -78,7 +81,7 @@ int FlexPresetModelAvailable(unsigned c,unsigned m)
 #endif
     if (c>=FLEX_WIRE_SLOTS || m>=FlexPresetModelCount(c)) return 0;
 #ifdef AMPERO_CHLORINE_PREVIEW
-    /* Gaps keep private-build IDs stable. They are not selectable models. */
+    /* The public catalog leaves stable gaps for undistributed effects. */
     if((c==6 && (m==34 || m==38 || m==41 || m==42 || m==45)) ||
        (c==8 && (m==16 || m==17))) return 0;
 #endif
@@ -163,9 +166,17 @@ static int valid(const FlexWireChain *chain)
 uint8_t FlexPresetApply(const FlexWireChain *draft)
 {
     if(!valid(draft)) return FLEX_WIRE_UNSUPPORTED;
-    FlexWireChain wire=*draft;
+    FlexWireChain clean=*draft;
+#ifdef AMPERO_FLEX_PRIMARY
+    for(unsigned i=0;i<FLEX_WIRE_SLOTS;++i) {
+        FlexWireSlot *s=&clean.slots[i];
+        unsigned k=FlexLearnKnob(s->category,s->model);
+        if(k<FLEX_WIRE_KNOBS) s->knobs[k]=0;
+    }
+#endif
+    FlexWireChain wire=clean;
     for(unsigned i=0;i<FLEX_WIRE_SLOTS;i++){
-        const FlexWireSlot *s=&draft->slots[i];
+        const FlexWireSlot *s=&clean.slots[i];
         memset(wire.slots[i].knobs,0,sizeof wire.slots[i].knobs);
         if(s->category!=FLEX_WIRE_EMPTY && s->category!=FLEX_NAM_CATEGORY)
             for(unsigned k=0,n=FlexPresetKnobCount(s);k<n;k++)
@@ -175,7 +186,7 @@ uint8_t FlexPresetApply(const FlexWireChain *draft)
     /* Lost replies leave mode uncertain: always deactivate on next stock recall. */
     if(rc==FLEX_WIRE_OK || rc==FLEX_WIRE_IO || rc==FLEX_WIRE_BUSY) active=1;
 #ifdef AMPERO_FLEX_PRIMARY
-    if(rc==FLEX_WIRE_OK){primary_chain=*draft;primary_ready=1;primary_uncertain=0;}
+    if(rc==FLEX_WIRE_OK){primary_chain=clean;primary_ready=1;primary_uncertain=0;}
     else if(rc==FLEX_WIRE_IO || rc==FLEX_WIRE_BUSY) primary_ready=0;
 #endif
     return rc;
@@ -396,6 +407,47 @@ uint8_t FlexPrimaryLiveSlot(const FlexWireChain *draft,unsigned slot)
         primary_uncertain&=~mask;
     } else if(rc==FLEX_WIRE_IO) primary_uncertain|=mask;
     return rc;
+}
+
+void FlexPrimaryPollLearn(uint32_t now)
+{
+    if(!primary_ready || (uint32_t)(now-learn_poll)<200) return;
+    learn_poll=now;
+    unsigned want=0;
+    for(unsigned i=0;i<FLEX_WIRE_SLOTS;++i) {
+        const FlexWireSlot *s=&primary_chain.slots[i];
+        unsigned k=FlexLearnKnob(s->category,s->model);
+        if(k<FLEX_WIRE_KNOBS && s->knobs[k]) want|=1u<<i;
+    }
+    if(!want) return;
+    unsigned done=ADSP_FlexLearnDone()&want;
+    if(!done) return;
+    FlexWireChain clean=primary_chain;
+    for(unsigned i=0;i<FLEX_WIRE_SLOTS;++i) {
+        if(!(done&(1u<<i))) continue;
+        FlexWireSlot *s=&clean.slots[i];
+        s->knobs[FlexLearnKnob(s->category,s->model)]=0;
+        /* Reuse the live control path: this sends the falling edge without
+         * reloading the chain, and is retried if its acknowledgement is lost. */
+        if(FlexPrimaryLiveSlot(&clean,i)==FLEX_WIRE_OK) ++learn_generation[i];
+    }
+}
+
+unsigned FlexPrimaryLearnUpdate(FlexWireChain *draft,uint16_t seen[FLEX_WIRE_SLOTS])
+{
+    unsigned updates=0;
+    for(unsigned i=0;i<FLEX_WIRE_SLOTS;++i) {
+        if(seen[i]==learn_generation[i]) continue;
+        seen[i]=learn_generation[i];
+        updates|=1u<<i;
+        if(!draft || !primary_ready) continue;
+        const FlexWireSlot *a=&primary_chain.slots[i];
+        FlexWireSlot *s=&draft->slots[i];
+        unsigned k=FlexLearnKnob(s->category,s->model);
+        if(k<FLEX_WIRE_KNOBS && s->category==a->category && s->model==a->model && !a->knobs[k])
+            s->knobs[k]=0;
+    }
+    return updates;
 }
 
 unsigned FlexPresetChangeValue(FlexWireSlot *s,unsigned k,int32_t value)

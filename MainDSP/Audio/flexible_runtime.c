@@ -5,14 +5,34 @@
 #include "flexible_controls.h"
 #include "memory_layout.h"
 #include "cabinet_ir.h"
+#include "noise_profile_store.h"
 #ifdef AMPERO_FLEX_NAM
 #include "device_rate.h"
 #include "nam_bank_wire.h"
 #ifdef AMPERO_NAM_BANK
 _Static_assert((int)NAM_BANK_WORDS == (int)NAM_A2_WEIGHTS, "NAM coefficient count mismatch");
 static float nam_draft[NAM_BANK_WORDS] __attribute__((section(".nam_bulk_bss")));
+#ifdef AMPERO_NAM_FAST_DATA
+static float nam_active[NAM_BANK_WORDS] __attribute__((aligned(32)));
+#else
 static float nam_active[NAM_BANK_WORDS] __attribute__((section(".nam_bulk_bss")));
+#endif
+/* Compute the same reflected CRC32 a nibble at a time, without rescaling
+ * or changing the on-wire coefficient bytes. */
+static uint32_t nam_crc_update(uint32_t crc, uint32_t word)
+{
+    static const uint32_t step[16] = {
+        0x00000000,0x1db71064,0x3b6e20c8,0x26d930ac,0x76dc4190,0x6b6b51f4,0x4db26158,0x5005713c,
+        0xedb88320,0xf00f9344,0xd6d6a3e8,0xcb61b38c,0x9b64c2b0,0x86d3d2d4,0xa00ae278,0xbdbdf21c
+    };
+    /* DSP/USB weight encoding is little-endian. */
+    crc^=word;
+    for (unsigned i=0;i<8;++i)
+        crc=(crc>>4)^step[crc&15u];
+    return crc;
+}
 static unsigned nam_model, nam_next;
+static uint32_t nam_draft_crc;
 #endif
 static FlexOverlay nam_storage;
 static NamA2Device *nam_slots[FLEX_WIRE_SLOTS];
@@ -68,6 +88,69 @@ static int ir_complete(unsigned slot)
 static const FlexOverlay *models[FLEX_WIRE_SLOTS];
 static FlexAllocation placement[FLEX_WIRE_SLOTS];
 static algorithmProcess_t process[FLEX_WIRE_SLOTS];
+static NrProfileHook profiles[FLEX_WIRE_SLOTS];
+static uint8_t profile_kinds[FLEX_WIRE_SLOTS];
+_Static_assert((int)FLEX_WIRE_SLOTS==(int)NR_PROFILE_SLOTS,"noise profile slot count");
+/* Aligned, atomic view for the SPI IRQ. Zero means no active Free Chain. */
+static volatile uint32_t arena_usage;
+extern volatile uint32_t flex_last_audio_cycles;
+
+static void publish_arena_usage(void)
+{
+    uint32_t packed = 1u;
+    for (unsigned region = 0; region < FLEX_REGION_COUNT; ++region) {
+        uint32_t end = 0;
+        for (unsigned slot = 0; slot < FLEX_WIRE_SLOTS; ++slot) {
+            if (placement[slot].used[region])
+                end = placement[slot].address[region] - arenas[region].address
+                    + placement[slot].used[region];
+        }
+        /* Round allocated nonzero bytes up to 1% rather than showing 0%. */
+        uint32_t capacity = arenas[region].capacity;
+        _Static_assert(FLEX_HISTORY_BYTES <= UINT32_MAX / 101u, "arena usage overflow");
+        packed |= ((end * 100u + capacity - 1u) / capacity) << (1 + 7 * region);
+    }
+    arena_usage = packed;
+}
+
+#ifdef AMPERO_AUDIO_PROFILE
+static void usage_word(volatile uint8_t *data, uint32_t value)
+{
+    if(value>UINT16_MAX) value=UINT16_MAX;
+    for(unsigned i=0;i<4;++i) data[i]=(value>>(4*i))&15u;
+}
+#endif
+
+void flex_dsp_usage(volatile uint8_t *data)
+{
+    uint32_t cycles = flex_last_audio_cycles;
+    uint32_t period = ((uint64_t)SystemCoreClock * AUDIO_HALF_FRAME_LEN) / 44100u;
+    uint32_t packed = arena_usage;
+    data[0] = FLEX_USAGE_VERSION;
+    data[1] = FLEX_USAGE_UNAVAILABLE;
+    if (period && cycles != UINT32_MAX && (DWT->CTRL & DWT_CTRL_CYCCNTENA_Msk))
+        data[1] = cycles >= period ? 100u : (cycles * 100ull + period / 2u) / period;
+    for (unsigned region = 0; region < FLEX_REGION_COUNT; ++region)
+        data[2 + region] = packed ? (packed >> (1 + 7 * region)) & 127u : FLEX_USAGE_UNAVAILABLE;
+#ifdef AMPERO_AUDIO_PROFILE
+    if (audio_profile.enabled) {
+        data[0] = FLEX_USAGE_DIAG_VERSION;
+        uint32_t load, nam, total, verify;
+        /* Codec ISR owns all three counters. Retry on preemption so a
+         * single overlap cannot move between categories in the reply. */
+        do {
+            total=audio_profile_overlapping_irqs;
+            load=audio_profile_load_overlaps;
+            nam=audio_profile_nam_overlaps;
+            verify=audio_profile_overlapping_irqs;
+        } while (total!=verify);
+        usage_word(data+5,load);
+        usage_word(data+9,nam);
+        usage_word(data+13,total>=load && total-load>=nam ? total-load-nam : 0);
+    }
+#endif
+}
+
 static uint8_t bypass[FLEX_WIRE_SLOTS];
 static uint16_t extension[FLEX_WIRE_SLOTS][FLEX_WIRE_KNOBS];
 static uint16_t seen, ext_seen, draft_token, pending_token;
@@ -76,6 +159,15 @@ static uint16_t current_token;
 static uint16_t live_knobs[FLEX_WIRE_KNOBS];
 static unsigned live_slot;
 static volatile uint32_t reply;
+static volatile uint32_t learn_status; /* Active chain token plus per-slot completion bits. */
+
+void flex_dsp_learn_status(volatile uint8_t *data)
+{
+    const uint32_t snapshot=learn_status;
+    const uint16_t token=snapshot>>16;
+    for(unsigned n=0;n<4;++n) data[n]=(token>>(4*n))&15u;
+    for(unsigned n=0;n<3;++n) data[4+n]=(snapshot>>(4*n))&15u;
+}
 
 static uint16_t word(const volatile uint8_t *data)
 {
@@ -241,6 +333,7 @@ void flex_dsp_message(uint32_t address, const uint8_t *data, uint16_t size)
         unsigned chunk=data[5]|(unsigned)data[6]<<4;
         if (chunk!=nam_next || chunk>=NAM_SPI_CHUNKS ||
             (chunk && nam_model!=data[4])) return;
+        uint32_t crc=chunk ? nam_draft_crc : UINT32_MAX;
         for (unsigned n=0;n<NAM_SPI_WORDS;++n) {
             unsigned i=chunk*NAM_SPI_WORDS+n;
             if(i>=NAM_BANK_WORDS) break;
@@ -248,7 +341,10 @@ void flex_dsp_message(uint32_t address, const uint8_t *data, uint16_t size)
             uint32_t bits=word(p)|(uint32_t)word(p+4)<<16;
             if(!nam_bank_word_valid(bits)) return;
             memcpy(&nam_draft[i],&bits,4);
+            crc=nam_crc_update(crc,bits);
         }
+        /* Do not advance the fingerprint when a chunk is only partly valid. */
+        nam_draft_crc=crc;
         nam_reuse=0; nam_model=data[4]; ++nam_next;
         return;
     }
@@ -367,7 +463,12 @@ void flex_dsp_load_pending(void)
     if (!pending)
         return;
     if (pending == 4) {
-        memcpy(current.slots[live_slot].knobs,live_knobs,sizeof live_knobs);
+        FlexWireSlot *s=&current.slots[live_slot];
+        unsigned k=FlexLearnKnob(s->category,s->model);
+        /* Keep completion visible through a failed/lost falling-edge ACK.
+         * Only the next rising edge consumes the old completion. */
+        if(k<FLEX_WIRE_KNOBS && !s->knobs[k] && live_knobs[k]) learn_status &= ~(1u<<live_slot);
+        memcpy(s->knobs,live_knobs,sizeof live_knobs);
         pending=0;
         report(pending_token,FLEX_WIRE_OK);
         return;
@@ -375,12 +476,16 @@ void flex_dsp_load_pending(void)
     if (pending == 3) {
         current=candidate;
         current_token=pending_token;
+        learn_status=(uint32_t)current_token<<16;
         pending=0;
         report(pending_token,FLEX_WIRE_OK);
         return;
     }
     if (pending == 1) {
+        arena_usage = 0;
         memset(process, 0, sizeof process);
+        memset(profiles, 0, sizeof profiles);
+        memset(profile_kinds, 0, sizeof profile_kinds);
         memset(cabinets, 0, sizeof cabinets);
 #ifdef AMPERO_FLEX_NAM
         memset(nam_slots, 0, sizeof nam_slots);
@@ -400,7 +505,7 @@ void flex_dsp_load_pending(void)
                     if (!nam_reuse) {
                         nam_cache.valid=0;
                         memcpy(nam_active,nam_draft,sizeof nam_active);
-                        nam_cache.crc=flex_asset_crc(nam_active,sizeof nam_active);
+                        nam_cache.crc=~nam_draft_crc;
                         nam_cache.model=current.slots[slot].model;
                         nam_cache.valid=1;
                     }
@@ -437,6 +542,7 @@ void flex_dsp_load_pending(void)
             }
             if (!flex_overlay_load(models[slot], dest)) {
                 active = 0;
+                learn_status = 0;
                 pending = 0;
                 report(pending_token, FLEX_WIRE_IO);
                 return;
@@ -454,11 +560,23 @@ void flex_dsp_load_pending(void)
             const ALGOR_LIST_t *entries = (const void *)(uintptr_t)placement[slot].address[FLEX_CODE];
             process[slot] = entries->AlgorFun;
             entries->AlgorFunInit(current.slots[slot].knobs, &_param.tap_tempo);
+            /* Offset 16 is the optional, loader-validated Thumb callback. */
+            uint32_t hook_word;
+            memcpy(&hook_word,(const uint8_t *)entries+16,sizeof hook_word);
+            if (hook_word) {
+                profiles[slot]=(NrProfileHook)(uintptr_t)hook_word;
+                profile_kinds[slot]=profiles[slot](NULL,0);
+                NrProfileRestore(slot,profile_kinds[slot],profiles[slot]);
+            }
         }
         current_token=pending_token;
+        learn_status=(uint32_t)current_token<<16;
+        publish_arena_usage();
         active = 1;
     } else {
         active = 0;
+        arena_usage = 0;
+        learn_status=0;
     }
     pending = 0;
     report(pending_token, FLEX_WIRE_OK);
@@ -483,13 +601,12 @@ int flex_dsp_process(float *samples, uint16_t count)
 #ifdef AMPERO_FLEX_NAM
         if (nam_slots[i]) {
 #ifdef AMPERO_AUDIO_PROFILE
+            audio_profile_stage = AUDIO_STAGE_NAM;
             const uint32_t nam_start = DWT->CYCCNT;
 #endif
-            for (unsigned n = 0; n < count; n += 2) {
-                float y = nam_a2_device_tick(nam_slots[i], 0.5f * (samples[n] + samples[n + 1]));
-                samples[n] = samples[n + 1] = fmaxf(-2.f, fminf(2.f, y));
-            }
+            nam_a2_device_stereo(nam_slots[i], samples, count / 2u);
 #ifdef AMPERO_AUDIO_PROFILE
+            audio_profile_stage = AUDIO_STAGE_OTHER;
             if (audio_profile.enabled) {
                 audio_profile_max(&audio_profile.max_nam_cycles, DWT->CYCCNT - nam_start);
                 audio_profile_count(&audio_profile.nam_blocks);
@@ -514,6 +631,10 @@ int flex_dsp_process(float *samples, uint16_t count)
                 samples[2u * n + 1u] = input[n];
         process[i](samples, count, slot->knobs, &bypass[i], &slot->on,
                    &_param.tap_tempo, extension[i]);
+        if (profiles[i] && NrProfileCapture(i,profile_kinds[i],profiles[i])) {
+            unsigned k=FlexLearnKnob(slot->category,slot->model);
+            if(k<FLEX_WIRE_KNOBS && slot->knobs[k]) learn_status |= 1u<<i;
+        }
     }
     return 1;
 }

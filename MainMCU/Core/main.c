@@ -36,6 +36,9 @@
 #include "diagnostic_dialog.h"
 
 #include "SpiAudio.h"
+#ifdef AMPERO_FLEX_PRIMARY
+#include "flexible_preset.h"
+#endif
 
 wchar_t *temp = (wchar_t *)"中文";
 
@@ -127,6 +130,9 @@ int main(void)
 	while(1)
 	{
 		StateMsgProcess();
+#ifdef AMPERO_FLEX_PRIMARY
+        FlexPrimaryPollLearn(HardwareParamter.SysTime);
+#endif
 
 		USB_Volume_GainCalculate();
 		MIDI_IN_EncodingSend();

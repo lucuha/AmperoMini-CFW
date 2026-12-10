@@ -21,8 +21,9 @@ def table(phases, cutoff):
 
 def generate(path):
     with path.open("w", encoding="utf-8") as out:
+        out.write("#ifndef NAM_SRC_TABLE_STORAGE\n#define NAM_SRC_TABLE_STORAGE\n#endif\n")
         for name, phases, cutoff in (("up", 160, 0.93), ("down", 147, 0.93 * 147/160)):
-            out.write(f"static const float nam_src_{name}[{phases}][{TAPS}] = {{\n")
+            out.write(f"static const float nam_src_{name}[{phases}][{TAPS}] NAM_SRC_TABLE_STORAGE = {{\n")
             for row in table(phases, cutoff):
                 out.write("    " + row + ",\n")
             out.write("};\n")

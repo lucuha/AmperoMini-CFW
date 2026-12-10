@@ -16,6 +16,8 @@ uint8_t FlexPresetSave(unsigned index, const FlexWireChain *draft);
 uint8_t FlexPresetApply(const FlexWireChain *draft);
 uint8_t FlexPresetExit(void);
 #ifdef AMPERO_FLEX_PRIMARY
+void FlexPrimaryPollLearn(uint32_t now);
+unsigned FlexPrimaryLearnUpdate(FlexWireChain *draft,uint16_t seen[FLEX_WIRE_SLOTS]);
 uint8_t FlexPrimaryGetDraft(FlexWireChain *out);
 unsigned FlexQuickKnobCount(const FlexWireSlot *slot);
 int FlexQuickResolve(const FlexWireChain *chain,unsigned control,unsigned *slot,unsigned *knob);

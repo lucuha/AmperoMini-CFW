@@ -19,7 +19,7 @@ if the filename ends in `.nam`. No captures are bundled.
    backup precautions. The bank does not require embedding a model.
 
    ```powershell
-   py -3 Tools/build_firmware.py --flex-chain --nam-bank --build-dir build/flex-nam-bank
+   py -3 Tools/build_firmware.py --tuned-build --chlorine-preview --nam-bank --build-dir build/cfw
    py -3 -m pip install mido python-rtmidi
    ```
 
@@ -74,7 +74,6 @@ The model format and the Windows/on-device setup above are unchanged.
 python3 Effects/nam_a2/import_model.py model.nam model_weights.h
 python3 Effects/nam_a2/test_nam_a2.py
 python3 Effects/nam_a2/test_device_rate.py
-python3 Tools/firmware/check_flexible_runtime.py build/flex-nam/MainDSP.elf
 ```
 
 The importer preserves upstream weight order as float32 C literals. Scalar

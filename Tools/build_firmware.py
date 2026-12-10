@@ -97,8 +97,9 @@ def build_target(name, gcc, work, generated, jobs, flex=False, nam_bank=False, c
         if name == "MainDSP":
             audio = ROOT / "MainDSP/Audio"
             sources += [audio / "flexible_overlay.c", audio / "flexible_runtime.c",
+                        audio / "noise_profile_store.c",
                         generated / "flexible_catalog.c"]
-            flags += ["-I" + str(audio)]
+            flags += ["-I" + str(audio), "-I" + str(ROOT / "Effects/sdk")]
         else:
             flags += ["-DAMPERO_IR_USB=1"]
             sources += [ROOT / "MainMCU/Audio/ir_usb_bank.c",
@@ -113,6 +114,9 @@ def build_target(name, gcc, work, generated, jobs, flex=False, nam_bank=False, c
     if nam_bank:
         flags += ["-DAMPERO_FLEX_NAM=1", "-DAMPERO_NAM_BANK=1", "-I" + str(ROOT / "Effects/nam_a2")]
         if name == "MainDSP":
+            flags += ["-DAMPERO_NAM_SRC_ITCM=1", "-DAMPERO_NAM_BATCH=1"]
+            if flex_primary:
+                flags += ["-DAMPERO_NAM_FAST_DATA=1"]
             sources += [ROOT / "Effects/nam_a2" / f for f in ("nam_a2.c", "device_rate.c")]
 
         else:

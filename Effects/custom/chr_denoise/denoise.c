@@ -94,6 +94,9 @@ static void capture() {
       S.work[S.reverse[i]]=(Complex){S.input[0][at]*w,S.input[1][at]*w};
     }
   }
+#ifdef AMPERO_FLEX_OVERLAY
+static unsigned profileDirty;
+#endif
 static void powers(unsigned first,unsigned last) {
     unsigned band=0;while(S.bandStart[band+1]<=first)++band;
     // Half a second in, the running mean is a usable noise reference.
@@ -120,6 +123,9 @@ static void powers(unsigned first,unsigned last) {
       for(unsigned b=0;b<BANDS;++b)
         S.bias[b]=S.biasMean[b]>0?am_maxf(.5f,am_minf(1.5f,S.biasSum[b]/S.biasMean[b])):1.f;
       S.learned=1;S.learning=0;
+#ifdef AMPERO_FLEX_OVERLAY
+      profileDirty=1;
+#endif
     }
   }
 static void gains(unsigned first,unsigned last) {
@@ -315,4 +321,23 @@ static void process(float*d,uint16_t n,volatile uint16_t*k,uint8_t*bp,uint8_t*on
         if(S.clock%QUANTUM==0 && S.job<16)runJob();
     }
 }
-AMPERO_EFFECT(init,process);
+#ifdef AMPERO_FLEX_OVERLAY
+static unsigned profile(float *data, unsigned restore)
+{
+    if (!data) { profileDirty=0; return NR_PROFILE_DENOISE; }
+    if (restore) {
+        if (!NrProfileValid(NR_PROFILE_DENOISE,data)) return 0;
+        for (unsigned i=0;i<BINS;++i) S.bin[i].mean=data[i];
+        memcpy(S.bias,data+BINS,sizeof S.bias);
+        S.learned=1;
+    } else {
+        if (!profileDirty) return 0;
+        for (unsigned i=0;i<BINS;++i) data[i]=S.bin[i].mean;
+        memcpy(data+BINS,S.bias,sizeof S.bias);
+        profileDirty=0;
+    }
+    return NR_PROFILE_DENOISE;
+}
+_Static_assert((int)BINS==NR_DENOISE_BINS && (int)BANDS==NR_DENOISE_BANDS,"profile schema");
+#endif
+AMPERO_PROFILE_EFFECT(init,process,profile);

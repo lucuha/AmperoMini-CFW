@@ -5,6 +5,10 @@
 
 #include "global_settings.h"
 #include "WM.h"
+#ifdef AMPERO_FLEX_CHAIN
+#include <stdio.h>
+#include "flexible_wire.h"
+#endif
 
 static uint8_t is_para_slide = 0;
 static GUI_RECT para_rect;
@@ -34,6 +38,7 @@ static WM_HWIN hWinGlobalWork;
 #define ID_PROGBAR_2 (GUI_ID_USER + 0x16)
 #define ID_TEXT_7 (GUI_ID_USER + 0x17)
 #define ID_TEXT_8 (GUI_ID_USER + 0x18)
+#define ID_TEXT_USAGE (GUI_ID_USER + 0x19)
 
 #define MY_MESSAGE_1 (WM_USER + 0)
 #define MY_MESSAGE_2 (WM_USER + 1)
@@ -111,8 +116,14 @@ static const GUI_WIDGET_CREATE_INFO _aDialogCreate[] =
 	{PROGBAR_CreateIndirect, "", ID_PROGBAR_0, 109, 420, 180, 50, 0, 0x0, 0},
 	{PROGBAR_CreateIndirect, "", ID_PROGBAR_1, 310, 420, 180, 50, 0, 0x0, 0},
 	{PROGBAR_CreateIndirect, "", ID_PROGBAR_2, 512, 420, 180, 50, 0, 0x0, 0},
-	{TEXT_CreateIndirect, " ", ID_TEXT_7, 108, 369, 502, 51, 0, 0x0, 0},
+#ifdef AMPERO_FLEX_CHAIN
+    {TEXT_CreateIndirect, " ", ID_TEXT_7, 108, 369, 580, 34, 0, 0x0, 0},
+    {TEXT_CreateIndirect, " ", ID_TEXT_USAGE, 108, 403, 584, 27, 0, 0x0, 0},
+    {TEXT_CreateIndirect, " ", ID_TEXT_8, 130, 430, 570, 45, 0, 0x0, 0},
+#else
+    {TEXT_CreateIndirect, " ", ID_TEXT_7, 108, 369, 502, 51, 0, 0x0, 0},
 	{TEXT_CreateIndirect, " ", ID_TEXT_8, 130, 420, 570, 55, 0, 0x0, 0},
+#endif
 };
 
 static const uint16_t GlobalRectXY[11][4] =
@@ -743,8 +754,14 @@ static void _cbDialog(WM_MESSAGE * pMsg)
 			PROGBAR_SetFont(hItem, &GUI_Fontmp100ENCNRegular30);
 		}
 
-		char str[120];
-		Versions = GetVersions1();
+#ifdef AMPERO_FLEX_CHAIN
+        hItem = WM_GetDialogItem(pMsg->hWin, ID_TEXT_USAGE);
+        TEXT_SetTextAlign(hItem, GUI_TA_LEFT | GUI_TA_VCENTER);
+        TEXT_SetFont(hItem, GUI_FONT_20_ASCII);
+        WM_HideWindow(hItem);
+#endif
+        char str[120];
+        Versions = GetVersions1();
 
 		hItem = WM_GetDialogItem(pMsg->hWin, ID_TEXT_7);
 		TEXT_SetTextAlign(hItem, GUI_TA_LEFT | GUI_TA_VCENTER);
@@ -1090,6 +1107,54 @@ static WM_HWIN CreateGlobalWorkWindow(void)
 	hWinGlobalWork = GUI_CreateDialogBox(_aDialogCreate, GUI_COUNTOF(_aDialogCreate), _cbDialog, WM_HBKWIN, 0, 0);
 	return hWinGlobalWork;
 }
+
+#ifdef AMPERO_FLEX_CHAIN
+static void UsagePercent(char text[5], uint8_t percent)
+{
+    if (percent > 100u) strcpy(text, "--");
+    else snprintf(text, 5, "%u%%", (unsigned)percent);
+}
+
+static void GlobalUsageRefresh(void)
+{
+    static uint32_t last_poll;
+    static FlexUsage last_usage;
+    static uint8_t available;
+    const uint8_t entered = GlobalMainSelIndex_pre != ABOUT_INDEX;
+    if (GlobalMainSelIndex != ABOUT_INDEX) {
+        if (!entered)
+            WM_HideWindow(WM_GetDialogItem(hWinGlobalWork, ID_TEXT_USAGE));
+        return;
+    }
+    uint32_t now = GetSysTime();
+    if (!entered && (!available || now - last_poll < 1000u)) return;
+    last_poll = now;
+
+    const uint8_t na = FLEX_USAGE_UNAVAILABLE;
+    FlexUsage usage = {.audio=na, .code=na, .state=na, .history=na};
+    available = ADSP_FlexUsage(&usage);
+    if (!entered && usage.audio==last_usage.audio && usage.code==last_usage.code &&
+        usage.state==last_usage.state && usage.history==last_usage.history &&
+        usage.diagnostics==last_usage.diagnostics && usage.load==last_usage.load &&
+        usage.nam==last_usage.nam && usage.other==last_usage.other) return;
+    last_usage = usage;
+    char cpu[5], code[5], state[5], history[5], line[90];
+    UsagePercent(cpu, usage.audio);
+    UsagePercent(code, usage.code);
+    UsagePercent(state, usage.state);
+    UsagePercent(history, usage.history);
+    if (usage.diagnostics)
+        snprintf(line, sizeof line, "DSP %s  Miss: Load %u / NAM %u / Other %u",
+                 cpu, (unsigned)usage.load, (unsigned)usage.nam, (unsigned)usage.other);
+    else
+        snprintf(line, sizeof line, "DSP %s   Chain RAM: Code %s / State %s / Delay %s",
+                 cpu, code, state, history);
+    WM_HWIN item = WM_GetDialogItem(hWinGlobalWork, ID_TEXT_USAGE);
+    TEXT_SetTextColor(item, SetUserColor(COLOR_TEXT_LIGHT));
+    TEXT_SetText(item, line);
+    if (entered) WM_ShowWindow(item);
+}
+#endif
 
 void GlobalWork1ms(void)
 {
@@ -1593,8 +1658,11 @@ void GlobalWork1ms(void)
 		}
 	}
 
-	GlobalRedrawFlag = 0;
-	GlobalMainSelIndex_pre = GlobalMainSelIndex;
+#ifdef AMPERO_FLEX_CHAIN
+    GlobalUsageRefresh();
+#endif
+    GlobalRedrawFlag = 0;
+    GlobalMainSelIndex_pre = GlobalMainSelIndex;
 	GlobalSecondPage_pre = GlobalSecondPage;
 
 	Wah_ONOFF();

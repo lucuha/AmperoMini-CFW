@@ -210,6 +210,7 @@ static FlexSwipe home_swipe;
 static FlexWireChain home_draft;
 static unsigned home_slot,home_knob,home_start,home_dirty;
 static uint32_t home_bank,home_next;
+static uint16_t home_learn_seen[FLEX_WIRE_SLOTS];
 
 static void HomeSwipeTick(uint32_t now,int flush)
 {
@@ -1879,8 +1880,15 @@ void NormalWorking1ms(void)
 	}
 
 #ifdef AMPERO_FLEX_PRIMARY
+    unsigned done=FlexPrimaryLearnUpdate(home_swipe.state==FLEX_SWIPE_IDLE?NULL:&home_draft,home_learn_seen);
+    if(done&(1u<<home_slot)) {
+        if(home_knob==FlexLearnKnob(home_draft.slots[home_slot].category,home_draft.slots[home_slot].model)) {
+            home_dirty=0;
+            if(home_swipe.state!=FLEX_SWIPE_IDLE) home_swipe.state=FLEX_SWIPE_IGNORE;
+        }
+    }
     HomeSwipeTick(GetSysTime(),0);
-    if(UiRedrawFlag==0xff || GetBankNum()!=BankNum_pre)
+    if(done || UiRedrawFlag==0xff || GetBankNum()!=BankNum_pre)
         RefreshPrimaryQuick(hWinNormalWorking);
     else if (FlexPrimaryRecallFailed()) {
         WM_HWIN status=WM_GetDialogItem(hWinNormalWorking,ID_TEXT_5);

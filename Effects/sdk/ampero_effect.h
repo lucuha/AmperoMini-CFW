@@ -23,6 +23,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include "noise_profile.h"
 
 #define AMPERO_SAMPLE_RATE      44100
 #define AMPERO_PARAM_COUNT      15
@@ -62,7 +63,7 @@ typedef struct {
     ampero_init_t init;
     ampero_process_t process;
     uint32_t magic;
-    const void *next;
+    NrProfileHook profile; /* Reserved (zero) in fixed overlays. */
 } ampero_descriptor_t;
 
 /*
@@ -70,10 +71,17 @@ typedef struct {
  *   AMPERO_EFFECT(my_init, my_process);
  * The name shown on the device comes from "name" in effect.json.
  */
-#define AMPERO_EFFECT(init_fn, process_fn)                                        \
+#define AMPERO_EFFECT_WITH_HOOK(init_fn, process_fn, hook)                                        \
     __attribute__((used, section(".ampero_descriptor")))                          \
     const ampero_descriptor_t ampero_descriptor = {                               \
-        AMPERO_EFFECT_NAME, (init_fn), (process_fn), 0x5555AAAAu, 0 }
+        AMPERO_EFFECT_NAME, (init_fn), (process_fn), 0x5555AAAAu, (hook) }
+
+#define AMPERO_EFFECT(init_fn, process_fn) AMPERO_EFFECT_WITH_HOOK(init_fn, process_fn, 0)
+#ifdef AMPERO_FLEX_OVERLAY
+#define AMPERO_PROFILE_EFFECT(init_fn, process_fn, hook) AMPERO_EFFECT_WITH_HOOK(init_fn, process_fn, hook)
+#else
+#define AMPERO_PROFILE_EFFECT(init_fn, process_fn, hook) AMPERO_EFFECT(init_fn, process_fn)
+#endif
 
 extern uint8_t ampero_sdram_start[];
 extern uint8_t ampero_sdram_size[];

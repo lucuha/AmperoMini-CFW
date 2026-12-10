@@ -1,6 +1,14 @@
 #include "device_rate.h"
+/* Keep the real-time SRC coefficients off the external SDRAM bus on
+ * Ampero's DSP. Standalone host/ARM tests can omit the placement flag. */
+#ifdef AMPERO_NAM_SRC_ITCM
+#define NAM_SRC_TABLE_STORAGE __attribute__((section(".nam_src_itcm"), aligned(32)))
+#else
+#define NAM_SRC_TABLE_STORAGE
+#endif
 #include "nam_a2_src_tables.h"
 #include <string.h>
+#include <math.h>
 
 /* A short mirror of the start of the ring provides a contiguous FIR
  * window even when it crosses the wrap. The coefficient/accumulator order
@@ -27,12 +35,15 @@ int nam_a2_device_init(NamA2Device *state, const float *weights, size_t count)
 {
     if (!state)
         return 0;
-    memset(state, 0, sizeof *state);
 #ifdef AMPERO_FLEX_NAM
-    return nam_a2_init_packed(&state->model, weights, count);
+    if (!nam_a2_init_packed(&state->model, weights, count)) return 0;
 #else
-    return nam_a2_init(&state->model, weights, count);
+    if (!nam_a2_init(&state->model, weights, count)) return 0;
 #endif
+    /* Inference init already reset its own state. Only reset the SRC here. */
+    memset((unsigned char *)state + offsetof(NamA2Device,input), 0,
+           sizeof *state - offsetof(NamA2Device,input));
+    return 1;
 }
 
 /* Exact 160/147 and 147/160 phase clocks, without a sample counter that can
@@ -62,3 +73,47 @@ float nam_a2_device_tick(NamA2Device *s, float input)
         s->down_phase -= 147;
     return result;
 }
+
+#ifdef AMPERO_NAM_BATCH
+/* Keep the exact streaming SRC clocks. Batch only the model calls, then
+ * publish their outputs to the SRC ring at their original sample times. */
+void nam_a2_device_stereo(NamA2Device *s,float *samples,unsigned frames)
+{
+    if(!s || !s->model.weights) return;
+    while(frames) {
+        enum { CHUNK = 64, MODEL_CAPACITY = (CHUNK * 160 + 146) / 147 };
+        /* The exact phase accumulator emits at most ceil(CHUNK*160/147).
+         * One model call lets its 16-frame kernel span the old 32-frame split. */
+        float model_in[MODEL_CAPACITY],model_out[MODEL_CAPACITY];
+        uint8_t counts[CHUNK];
+        unsigned size=frames>CHUNK?CHUNK:frames, count=0;
+        for(unsigned i=0;i<size;++i) {
+            float input=0.5f*(samples[2*i]+samples[2*i+1]);
+            s->in_pos=push(s->input,s->in_pos,NAM_SRC_INPUT_RING,input);
+            unsigned begin=count;
+            while(!s->next_in) {
+                model_in[count++]=convolve(s->input,s->in_pos,NAM_SRC_INPUT_RING,nam_src_up[s->up_phase]);
+                unsigned next=s->up_phase+147;
+                s->next_in=next/160;
+                s->up_phase=next%160;
+            }
+            counts[i]=(uint8_t)(count-begin);
+            --s->next_in;
+        }
+        nam_a2_process(&s->model,model_in,model_out,count);
+        count=0;
+        for(unsigned i=0;i<size;++i) {
+            for(unsigned j=0;j<counts[i];++j)
+                s->out_pos=push(s->output,s->out_pos,NAM_SRC_OUTPUT_RING,model_out[count++]);
+            unsigned ahead=1u+(s->down_phase>134u);
+            float y=convolve(s->output,s->out_pos-ahead,NAM_SRC_OUTPUT_RING,nam_src_down[s->down_phase]);
+            s->down_phase+=13;
+            if(s->down_phase>=147)s->down_phase-=147;
+            y=fmaxf(-2.f,fminf(2.f,y));
+            samples[2*i]=samples[2*i+1]=y;
+        }
+        samples+=2*size;
+        frames-=size;
+    }
+}
+#endif

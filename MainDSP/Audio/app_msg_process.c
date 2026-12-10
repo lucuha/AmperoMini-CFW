@@ -109,6 +109,12 @@ void MIDI_write_data(uint32_t addr, __IO uint8_t *rec_data, __IO uint8_t *send_d
         case FLEX_WIRE_CACHE_QUERY:
             send_data[count] = flex_dsp_cache_hit(rec_data + count);
             break;
+        case FLEX_WIRE_USAGE:
+            flex_dsp_usage(send_data + count);
+            break;
+        case FLEX_WIRE_LEARN_STATUS:
+            flex_dsp_learn_status(send_data + count);
+            break;
         case FLEX_WIRE_STATUS:
             flex_dsp_reply(send_data + count);
             break;
@@ -708,7 +714,7 @@ void MIDI_parse(void)
 	}
 
 #ifdef AMPERO_FLEX_CHAIN
-    if (addr != FLEX_WIRE_STATUS && addr != FLEX_WIRE_CACHE_QUERY && ack)
+    if (addr != FLEX_WIRE_STATUS && addr != FLEX_WIRE_USAGE && addr != FLEX_WIRE_LEARN_STATUS && addr != FLEX_WIRE_CACHE_QUERY && ack)
 #endif
         MIDI_write_msg(addr, &MIDI_rec.buff[MIDI_HEAD_SIZE], size); 
     return;

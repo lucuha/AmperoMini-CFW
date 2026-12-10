@@ -39,6 +39,7 @@ int flex_overlay_load(const FlexOverlay *model, const FlexRegion dest[FLEX_REGIO
         }
     }
 
+    int profile_fixed = 0;
     for (unsigned i = 0; i < model->fixup_count; ++i) {
         FlexFixup f = model->fixups[i];
         if (f.region >= FLEX_REGION_COUNT || !model->size[f.region] ||
@@ -53,7 +54,11 @@ int flex_overlay_load(const FlexOverlay *model, const FlexRegion dest[FLEX_REGIO
         uint32_t base = model->origin[f.region];
         if (addr < base || addr - base > model->size[f.region])
             return 0;
-        if (i < 3) {
+        if (f.offset == 16u) {
+            if (f.region != FLEX_CODE) return 0;
+            profile_fixed = 1;
+        }
+        if (i < 3 || f.offset == 16u) {
             if (i && !(addr & 1u))
                 return 0;
             uint32_t target = i ? addr & ~UINT32_C(1) : addr;
@@ -61,6 +66,8 @@ int flex_overlay_load(const FlexOverlay *model, const FlexRegion dest[FLEX_REGIO
                 return 0;
         }
     }
+
+    if (read32(model->code + 16u) && !profile_fixed) return 0;
 
     memcpy(dest[FLEX_CODE].bytes, model->code, model->size[FLEX_CODE]);
     for (unsigned i = 0; i < model->fixup_count; ++i) {

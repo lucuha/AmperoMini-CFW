@@ -15,6 +15,8 @@ typedef struct {
 extern volatile AudioProfileSnapshot audio_profile;
 extern volatile uint32_t audio_profile_ready_cycle;
 extern volatile uint32_t audio_profile_overlapping_irqs;
+enum { AUDIO_STAGE_OTHER, AUDIO_STAGE_LOAD, AUDIO_STAGE_NAM };
+extern volatile uint32_t audio_profile_stage, audio_profile_load_overlaps, audio_profile_nam_overlaps;
 
 static inline void audio_profile_max(volatile uint32_t *max, uint32_t value)
 {

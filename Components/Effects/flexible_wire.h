@@ -10,6 +10,15 @@ enum {
 #define FLEX_WIRE_SLOT UINT32_C(0x30040001)
 #define FLEX_WIRE_COMMIT UINT32_C(0x30040002)
 #define FLEX_WIRE_STATUS UINT32_C(0x30040003)
+#define FLEX_WIRE_USAGE UINT32_C(0x3004000c)
+enum { FLEX_USAGE_VERSION=1, FLEX_USAGE_UNAVAILABLE=127 };
+enum { FLEX_USAGE_DIAG_VERSION=2 };
+typedef struct {
+    uint8_t audio, code, state, history, diagnostics;
+    uint16_t load, nam, other;
+} FlexUsage;
+uint8_t ADSP_FlexUsage(FlexUsage *usage);
+#define FLEX_WIRE_LEARN_STATUS UINT32_C(0x3004000b)
 #define FLEX_WIRE_LIVE UINT32_C(0x3004000a)
 enum { FLEX_WIRE_LIVE_HEADER=11, FLEX_WIRE_LIVE_PAYLOAD=FLEX_WIRE_LIVE_HEADER+3*FLEX_WIRE_KNOBS };
 #define FLEX_WIRE_IR UINT32_C(0x30040004)
@@ -49,6 +58,19 @@ typedef struct {
     FlexQuick quick[FLEX_QUICK_COUNT];
 } FlexWireChain;
 _Static_assert(sizeof(FlexQuick)*FLEX_QUICK_COUNT==FLEX_QUICK_BYTES,"quick layout");
+/* Internal preview overlay IDs, independent of the UI's NR grouping. */
+enum { FLEX_LEARN_NONE=FLEX_WIRE_KNOBS };
+static inline unsigned FlexLearnKnob(unsigned category,unsigned model)
+{
+#ifdef AMPERO_CHLORINE_PREVIEW
+    if (category==6 && model==43) return 5; /* CHR Denoise */
+    if (category==6 && model==44) return 11; /* CHR Noise Red */
+#else
+    (void)category; (void)model;
+#endif
+    return FLEX_LEARN_NONE;
+}
+uint16_t ADSP_FlexLearnDone(void);
 uint8_t ADSP_FlexLive(unsigned index,const FlexWireSlot *slot);
 uint8_t ADSP_FlexApply(const FlexWireChain *chain);
 

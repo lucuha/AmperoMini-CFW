@@ -204,8 +204,8 @@ static __attribute__((noinline)) float aligned_offset(Pitch *p,unsigned mode,uns
     return max(0.f,min((float)PITCH_DISP,best+shift));
 }
 
-static float read_pitch(const Pitch *p,unsigned ch,unsigned mode) {
-    float sum=0;
+static inline void read_pitch_pair(const Pitch *p,unsigned mode,float sum[2]) {
+    sum[0]=sum[1]=0;
     for(unsigned head=0;head<3;++head) {
         float phase=p->phases[mode]+head*(1.f/3.f);
         if(phase>=1)phase-=1;
@@ -214,18 +214,24 @@ static float read_pitch(const Pitch *p,unsigned ch,unsigned mode) {
         const float weight=p->window[i]+(p->window[i+1]-p->window[i])*(t-i);
         const float delay=8+phase*PITCH_WINDOW+p->offsets[mode][head];
         const unsigned whole=(unsigned)delay,a=(p->pos-whole)&(PITCH_SIZE-1),b=(a-1)&(PITCH_SIZE-1);
-        sum+=weight*(p->buffer[ch][a]+(p->buffer[ch][b]-p->buffer[ch][a])*(delay-whole));
+        const float frac=delay-whole;
+        for(unsigned ch=0;ch<2;++ch) {
+            const float y=p->buffer[ch][a],next=p->buffer[ch][b];
+            sum[ch]+=weight*(y+(next-y)*frac);
+        }
     }
-    return sum;
 }
 static void pitch_process(Pitch *p,float x[2],unsigned mode) {
     for(unsigned ch=0;ch<2;++ch)p->buffer[ch][p->pos]=lp_process(&p->filter[ch],x[ch]);
     if(p->fade==1 && mode!=p->mode) {p->oldMode=p->mode;p->mode=mode;p->fade=0;}
-    for(unsigned ch=0;ch<2;++ch) {
-        float y=read_pitch(p,ch,p->mode);
-        if(p->fade<1) {const float old=read_pitch(p,ch,p->oldMode);y=old+(y-old)*p->fade;}
-        x[ch]=y;
+    float y[2];
+    read_pitch_pair(p,p->mode,y);
+    if(p->fade<1) {
+        float old[2];
+        read_pitch_pair(p,p->oldMode,old);
+        for(unsigned ch=0;ch<2;++ch)y[ch]=old[ch]+(y[ch]-old[ch])*p->fade;
     }
+    x[0]=y[0];x[1]=y[1];
     if(p->fade<1)p->fade=min(1.f,p->fade+p->fadeStep);
     static const float ratios[3]={2.f,2.9966141538f,.5f};
     for(unsigned i=0;i<3;++i) {

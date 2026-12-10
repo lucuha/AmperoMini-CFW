@@ -179,6 +179,10 @@ SECTIONS
         ZERO_ENTRY(AMP_MEMORY_SDRAM)
 #endif
         __zero_table_end = .;
+#if !AMPERO_MCU
+        /* Read-only NAM resampler data, loaded with the DSP ITCM image. */
+        *(.nam_src_itcm)
+#endif
     } > ITCM :itcm
 
     .ARM.extab : { *(.ARM.extab* .gnu.linkonce.armextab.*) } > ITCM :itcm

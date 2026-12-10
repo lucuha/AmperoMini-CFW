@@ -531,8 +531,12 @@ void I2S1_receive_ISR(int i2s_rec_cont)
     else
     {
 #ifdef AMPERO_AUDIO_PROFILE
-        if (audio_profile.enabled)
+        if (audio_profile.enabled) {
             audio_profile_count(&audio_profile_overlapping_irqs);
+            const uint32_t stage = audio_profile_stage;
+            if (stage == AUDIO_STAGE_LOAD) audio_profile_count(&audio_profile_load_overlaps);
+            if (stage == AUDIO_STAGE_NAM) audio_profile_count(&audio_profile_nam_overlaps);
+        }
 #endif
         if(!_param.input_gradual_step && !_param.output_gradual_step)
         {
@@ -711,7 +715,12 @@ void audio_process(void)
     if(_param.gainDetector[2] > 100) _param.gainDetector[2] = 100;
 }
 
+#ifdef AMPERO_FLEX_CHAIN
+/* One aligned publication per block, replacing the old SysTick timing below. */
+volatile uint32_t flex_last_audio_cycles = UINT32_MAX;
+#else
 uint64_t tmp_process_time;
+#endif
 
 void audio_process_task(void)
 {
@@ -720,15 +729,18 @@ void audio_process_task(void)
         return;
     }
 
-	uint64_t process_start_us = GetTimeCun_u64(); 
-
+#ifndef AMPERO_FLEX_CHAIN
+    const uint64_t process_start_us = GetTimeCun_u64();
+#endif
 #ifdef AMPERO_AUDIO_PROFILE
     const uint32_t ready_cycle = audio_profile_ready_cycle;
+#endif
+#if defined(AMPERO_FLEX_CHAIN) || defined(AMPERO_AUDIO_PROFILE)
     const uint32_t start_cycle = DWT->CYCCNT;
 #endif
     audio_process();
 
-#ifdef AMPERO_AUDIO_PROFILE
+#if defined(AMPERO_FLEX_CHAIN) || defined(AMPERO_AUDIO_PROFILE)
     const uint32_t end_cycle = DWT->CYCCNT;
 #endif
     audio_ready_flag = 0;
@@ -746,5 +758,9 @@ void audio_process_task(void)
     }
 #endif
 
+#ifdef AMPERO_FLEX_CHAIN
+    flex_last_audio_cycles = end_cycle - start_cycle;
+#else
     tmp_process_time = GetTimeCun_u64() - process_start_us;
+#endif
 }

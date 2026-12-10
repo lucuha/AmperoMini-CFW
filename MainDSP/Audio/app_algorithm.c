@@ -4,6 +4,7 @@
  */
 
 #include "app.h"
+#include "audio_profile.h"
 #ifdef AMPERO_FLEX_CHAIN
 #include "flexible_runtime.h"
 #endif
@@ -354,7 +355,13 @@ void algorithm_process(int32_t *data)
         algorithm_list_load();
 #endif
 #ifdef AMPERO_FLEX_CHAIN
+#ifdef AMPERO_AUDIO_PROFILE
+        audio_profile_stage = AUDIO_STAGE_LOAD;
+#endif
         flex_dsp_load_pending();
+#ifdef AMPERO_AUDIO_PROFILE
+        audio_profile_stage = AUDIO_STAGE_OTHER;
+#endif
 #endif
         global_eq_init();
         preProcessInit();

@@ -10,5 +10,6 @@ typedef struct {
     unsigned in_pos, out_pos, up_phase, next_in, down_phase;
 } NamA2Device;
 int nam_a2_device_init(NamA2Device *state, const float *weights, size_t count);
+void nam_a2_device_stereo(NamA2Device *state, float *samples, unsigned frames);
 float nam_a2_device_tick(NamA2Device *state, float input);
 #endif

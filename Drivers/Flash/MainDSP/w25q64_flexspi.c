@@ -110,8 +110,10 @@ status_t flexspi_nor_wait_bus_busy(FLEXSPI_Type *base)
     flashXfer.data = &readValue;
     flashXfer.dataSize = 1;
 
+    unsigned remaining = 1000000u;
     do
     {
+        if (!remaining--) return kStatus_Timeout;
         status = FLEXSPI_TransferBlocking(base, &flashXfer);
 
         if (status != kStatus_Success)
@@ -410,6 +412,23 @@ uint8_t PageRead(uint32_t adr, uint32_t sz, uint8_t *buf)
         return 1;
     }
 	return 0;
+}
+
+/* Noise profile I/O uses only the foreground DSP task. The application,
+ * overlays and audio assets are RAM-resident; no audio IRQ uses FlexSPI IP. */
+uint8_t NrFlashRead(uint32_t adr, uint32_t size, uint8_t *bytes)
+{
+    flexspi_transfer_t read = {
+        .deviceAddress=adr, .port=kFLEXSPI_PortA1, .cmdType=kFLEXSPI_Read,
+        .SeqNumber=1, .seqIndex=NOR_CMD_LUT_SEQ_IDX_READ_FAST,
+        .data=(uint32_t *)bytes, .dataSize=size
+    };
+    return FLEXSPI_TransferBlocking(EXAMPLE_FLEXSPI,&read) != kStatus_Success;
+}
+
+uint8_t NrFlashProgramPage(uint32_t adr, const uint32_t *words)
+{
+    return flexspi_nor_flash_single_page_program(EXAMPLE_FLEXSPI, adr, words) != kStatus_Success;
 }
 
 uint8_t EraseSectorRT(uint32_t adr)

@@ -91,5 +91,60 @@ class Test(unittest.TestCase):
             dll.nam_a2_process(c.byref(state),arr,arr,len(samples))
             self.assertEqual(list(arr),output)
 
+    def test_batched_head_wrap_and_reinit(self):
+        # Exercise both state layouts through the longest receptive field and
+        # partial batches. Use the unchanged scalar path as the reference.
+        rng = random.Random(417)
+        frames = 8192
+        samples = [rng.uniform(-.82, .82) for _ in range(frames)]
+        samples[0] = 1.0
+        coeff = (c.c_float * COUNT)(*[
+            *[rng.uniform(-.23, .23) for _ in range(COUNT - 1)], .75
+        ])
+        base = Path(__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            harness = root / "harness.c"
+            harness.write_text(
+                '#include "nam_a2.h"\n'
+                'static NamA2Lite state;\n'
+                'int reset(const float*w){return nam_a2_init_packed(&state,w,NAM_A2_WEIGHTS);}'
+                'void render(float*x,size_t n){nam_a2_process(&state,x,x,n);}'
+            )
+
+            def render(name, flags):
+                lib = root / (name + ".so")
+                subprocess.run([os.getenv("CC", "cc"), "-std=c11", "-O3", "-shared", "-fPIC",
+                                "-Wall", "-Werror", *flags, "-DAMPERO_FLEX_NAM", "-I", str(base),
+                                str(base / "nam_a2.c"), str(harness), "-o", str(lib)], check=True)
+                dll = c.CDLL(str(lib))
+                dll.reset.argtypes = [c.POINTER(c.c_float)]
+                dll.render.argtypes = [c.POINTER(c.c_float), c.c_size_t]
+                dll.render.restype = None
+
+                def take(block_sizes):
+                    self.assertEqual(dll.reset(coeff), 1)
+                    out = []
+                    while len(out) < frames:
+                        for n in block_sizes:
+                            x = samples[len(out):len(out)+n]
+                            if not x:
+                                break
+                            buf = (c.c_float * len(x))(*x)
+                            dll.render(buf, len(x))
+                            out.extend(buf)
+                    return out
+
+                result = take((1, 3, 15, 16, 17, 67))
+                self.assertEqual(result, take((frames,)))
+                return result
+
+            expected = render("scalar", [])
+            for mode in ([], ["-DAMPERO_NAM_FAST_DATA"]):
+                with self.subTest(mode=mode):
+                    actual = render("batch_fast" if mode else "batch", ["-DAMPERO_NAM_BATCH", *mode])
+                    self.assertLess(max(abs(a-b) for a,b in zip(actual, expected, strict=True)), 1e-5)
+
+
 if __name__=="__main__":
     unittest.main()

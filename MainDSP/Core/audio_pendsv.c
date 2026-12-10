@@ -18,19 +18,21 @@
 volatile AudioProfileSnapshot audio_profile;
 volatile uint32_t audio_profile_ready_cycle;
 volatile uint32_t audio_profile_overlapping_irqs;
+volatile uint32_t audio_profile_stage, audio_profile_load_overlaps, audio_profile_nam_overlaps;
 #endif
 
 void Init_PendSV(void)
 {
-#ifdef AMPERO_AUDIO_PROFILE
+#if defined(AMPERO_FLEX_CHAIN) || defined(AMPERO_AUDIO_PROFILE)
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    if (!(DWT->CTRL & DWT_CTRL_NOCYCCNT_Msk))
+        DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+#endif
+#ifdef AMPERO_AUDIO_PROFILE
     audio_profile.version = 1;
     audio_profile.core_hz = SystemCoreClock;
     audio_profile.period_cycles = (uint32_t)((uint64_t)SystemCoreClock * AUDIO_HALF_FRAME_LEN / 44100u);
-    if (!(DWT->CTRL & DWT_CTRL_NOCYCCNT_Msk)) {
-        DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
-        audio_profile.enabled = (DWT->CTRL & DWT_CTRL_CYCCNTENA_Msk) != 0;
-    }
+    audio_profile.enabled = (DWT->CTRL & DWT_CTRL_CYCCNTENA_Msk) != 0;
 #endif
 	NVIC_SetPriority(PendSV_IRQn, 5);
 }
@@ -40,11 +42,7 @@ void trigger_PendSV(void)
     SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
 }
 
-uint64_t audioProcessTime = 0;
-
 void PendSV_Handler(void)
 {
-	uint64_t process_start_us = GetTimeCun_u64();
-	Processmain();
-	audioProcessTime = GetTimeCun_u64()-process_start_us;
+    Processmain();
 }

@@ -295,6 +295,90 @@ static const MicPhoneCoeffs_t micPhoneCoeffTable[] = {
 
 #define CABINET_IR_MIC_TYPE_COUNT (sizeof(micPhoneCoeffTable) / sizeof(micPhoneCoeffTable[0]))
 
+/* The Cabinet always filters one in-place 64-sample block. Match CMSIS
+ * DF1's VMUL followed by non-fused VMLA in b1, b2, a1, a2 order. The
+ * four-sample transfer keeps the per-sample feedback order unchanged. */
+static void CabinetBiquad(const arm_biquad_casd_df1_inst_f32 *filter,float *data)
+{
+#if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__ARM_FEATURE_FMA) && defined(__ARM_FP) && (__ARM_FP & 4) && defined(__GNUC__) && !defined(AMPERO_CAB_PORTABLE_BIQUAD)
+    _Static_assert(CABINET_IR_FRAME_SAMPLES % 4 == 0,"cabinet biquad block size");
+    const float *coeff=filter->pCoeffs;
+    float *state=filter->pState;
+    for(unsigned stage=0;stage<filter->numStages;++stage,coeff+=5,state+=4) {
+        float *src=data,*dst=data;
+        unsigned batches=CABINET_IR_FRAME_SAMPLES/4;
+        __asm__ volatile (
+            "vldmia %[c], {s0-s4}\n\t"
+            "vldmia %[s], {s5-s8}\n\t"
+            "1:\n\t"
+            "vldmia %[x]!, {s9-s12}\n\t"
+            "vmul.f32 s13,s0,s9\n\t"
+            "vmla.f32 s13,s1,s5\n\t"
+            "vmla.f32 s13,s2,s6\n\t"
+            "vmla.f32 s13,s3,s7\n\t"
+            "vmla.f32 s13,s4,s8\n\t"
+            "vmul.f32 s14,s0,s10\n\t"
+            "vmla.f32 s14,s1,s9\n\t"
+            "vmla.f32 s14,s2,s5\n\t"
+            "vmla.f32 s14,s3,s13\n\t"
+            "vmla.f32 s14,s4,s7\n\t"
+            "vmul.f32 s15,s0,s11\n\t"
+            "vmla.f32 s15,s1,s10\n\t"
+            "vmla.f32 s15,s2,s9\n\t"
+            "vmla.f32 s15,s3,s14\n\t"
+            "vmla.f32 s15,s4,s13\n\t"
+            "vmul.f32 s7,s0,s12\n\t"
+            "vmla.f32 s7,s1,s11\n\t"
+            "vmla.f32 s7,s2,s10\n\t"
+            "vmla.f32 s7,s3,s15\n\t"
+            "vmla.f32 s7,s4,s14\n\t"
+            "vmov.f32 s5,s12\n\t" "vmov.f32 s6,s11\n\t" "vmov.f32 s8,s15\n\t"
+            "vstmia %[d]!, {s13-s15}\n\t"
+            "vstmia %[d]!, {s7}\n\t"
+            "subs %[b],%[b],#1\n\t" "bne 1b\n\t"
+            "vstmia %[s], {s5-s8}"
+            : [x] "+&r"(src), [d] "+&r"(dst), [b] "+&r"(batches)
+            : [c] "r"(coeff), [s] "r"(state)
+            : "cc", "memory","s0","s1","s2","s3","s4","s5","s6","s7",
+                             "s8","s9","s10","s11","s12","s13","s14","s15");
+    }
+#else
+    arm_biquad_cascade_df1_f32(filter,data,data,CABINET_IR_FRAME_SAMPLES);
+#endif
+}
+
+/* Build an overlap-save frame from the previous and current left samples.
+ * The caller (legacy cabinet routing or Free Chain) still selects which
+ * physical channel is fed here. All arrays and the stride are word-aligned. */
+static void FillTimeFrame(struct CabinetIRState *cab,const float *data)
+{
+#if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__ARM_FP) && (__ARM_FP & 4) && defined(__GNUC__) && !defined(AMPERO_CAB_PORTABLE_ROUTING)
+    _Static_assert(CABINET_IR_FRAME_SAMPLES % 4 == 0,"cabinet input block size");
+    const float *src=data;
+    float *old=cab->ref_old,*prev=cab->time_frame,*curr=prev+CABINET_IR_FRAME_SAMPLES;
+    unsigned groups=CABINET_IR_FRAME_SAMPLES/4;
+    __asm__ volatile (
+        "1:\n\t"
+        "vldmia %[o], {s0-s3}\n\t"
+        "vstmia %[p]!, {s0-s3}\n\t"
+        "vldr s0,[%[s],#0]\n\t" "vldr s1,[%[s],#8]\n\t"
+        "vldr s2,[%[s],#16]\n\t" "vldr s3,[%[s],#24]\n\t"
+        "add %[s],%[s],#32\n\t"
+        "vstmia %[c]!, {s0-s3}\n\t"
+        "vstmia %[o]!, {s0-s3}\n\t"
+        "subs %[n],%[n],#1\n\t" "bne 1b"
+        : [s] "+&r"(src),[p] "+&r"(prev),[c] "+&r"(curr),[o] "+&r"(old),[n] "+&r"(groups)
+        : : "cc","memory","s0","s1","s2","s3");
+#else
+    for(unsigned i=0;i<CABINET_IR_FRAME_SAMPLES;++i) {
+        float x=data[2*i];
+        cab->time_frame[i]=cab->ref_old[i];
+        cab->time_frame[i+CABINET_IR_FRAME_SAMPLES]=x;
+        cab->ref_old[i]=x;
+    }
+#endif
+}
+
 static void MicPhoneTypeSelect(struct CabinetIRState *cab, float *inOutData, __IO uint16_t *knob)
 {
     uint16_t type = knob[0];
@@ -323,7 +407,7 @@ static void MicPhoneTypeSelect(struct CabinetIRState *cab, float *inOutData, __I
         cab->micCoeffType = type;
     }
 
-    arm_biquad_cascade_df1_f32(&cab->micBiquad, inOutData, inOutData, CABINET_IR_FRAME_SAMPLES);
+    CabinetBiquad(&cab->micBiquad,inOutData);
 }
 
 static void AllFiterInit(struct CabinetIRState *cab, __IO uint16_t *knob, int flag)
@@ -381,7 +465,7 @@ static void XYZ_Filter(struct CabinetIRState *cab, float *inOutData, __IO uint16
     {
         const float trebleOutputGain = 1.f - (knob[4] / 2550.f);
 
-        arm_biquad_cascade_df1_f32(&cab->eqBiquad, inOutData, inOutData, CABINET_IR_FRAME_SAMPLES);
+        CabinetBiquad(&cab->eqBiquad,inOutData);
         for (uint16_t cnt = 0; cnt < CABINET_IR_FRAME_SAMPLES; cnt++)
         {
             inOutData[cnt] *= trebleOutputGain;
@@ -417,12 +501,41 @@ static void EnsureRealFftReady(struct CabinetIRState *cab)
  */
 static void PackedSpectrumMultiplyAccumulate(float *acc, const float *x, const float *h)
 {
-    int bin;
-
     acc[0] += x[0] * h[0];
     acc[1] += x[1] * h[1];
 
-    for (bin = 2; bin < CABINET_IR_FFT_POINTS; bin += 2)
+#if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__ARM_FEATURE_FMA) && defined(__ARM_FP) && (__ARM_FP & 4) && defined(__GNUC__) && !defined(AMPERO_IR_PORTABLE_MAC)
+    /* Process two adjacent complex bins using only caller-saved FP registers.
+     * Keep the rounded product, fused product and separate addition of the
+     * GNU firmware build, as well as the original sequential table access. */
+    acc+=2; x+=2; h+=2;
+    unsigned groups=(CABINET_IR_FFT_POINTS-2u)/4u;
+    _Static_assert(CABINET_IR_FFT_POINTS==128,"packed convolution tile count");
+    __asm__ volatile (
+        "1:\n\t"
+        "vldmia %[x]!, {s0-s3}\n\t"
+        "vldmia %[h]!, {s4-s7}\n\t"
+        "vldmia %[a], {s8-s11}\n\t"
+        "vnmul.f32 s12,s5,s1\n\t" "vmul.f32 s13,s4,s1\n\t"
+        "vnmul.f32 s14,s7,s3\n\t" "vmul.f32 s15,s6,s3\n\t"
+        "vfma.f32 s12,s4,s0\n\t" "vfma.f32 s13,s5,s0\n\t"
+        "vfma.f32 s14,s6,s2\n\t" "vfma.f32 s15,s7,s2\n\t"
+        "vadd.f32 s8,s8,s12\n\t"
+        "vadd.f32 s9,s9,s13\n\t"
+        "vadd.f32 s10,s10,s14\n\t"
+        "vadd.f32 s11,s11,s15\n\t"
+        "vstmia %[a]!, {s8-s11}\n\t"
+        "subs %[n],%[n],#1\n\t" "bne 1b"
+        : [x] "+&r"(x), [h] "+&r"(h), [a] "+&r"(acc), [n] "+&r"(groups)
+        :
+        : "cc", "memory",
+          "s0","s1","s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","s12","s13","s14","s15");
+    /* One bin remains; DC/Nyquist were handled separately above. */
+    const float xr=x[0], xi=x[1], hr=h[0], hi=h[1];
+    acc[0] += xr * hr - xi * hi;
+    acc[1] += xr * hi + xi * hr;
+#else
+    for (int bin = 2; bin < CABINET_IR_FFT_POINTS; bin += 2)
     {
         float xr = x[bin], xi = x[bin + 1];
         float hr = h[bin], hi = h[bin + 1];
@@ -430,6 +543,7 @@ static void PackedSpectrumMultiplyAccumulate(float *acc, const float *x, const f
         acc[bin]     += xr * hr - xi * hi;
         acc[bin + 1] += xr * hi + xi * hr;
     }
+#endif
 }
 
 static void setup(struct CabinetIRState *cab)
@@ -500,13 +614,7 @@ void CabinetIRProcess(struct CabinetIRState *cab, float *data, uint16_t frameSiz
         float knobLowCut = knob[5];
         float knobHiCut = knob[6];
 
-        for (int i = 0; i < frameSize; i += 2)
-        {
-            float tmp_value = data[i];
-            cab->time_frame[i/2 + CABINET_IR_FRAME_SAMPLES] = tmp_value;
-            cab->time_frame[i/2] = cab->ref_old[i/2];
-            cab->ref_old[i/2] = tmp_value;
-        }
+        FillTimeFrame(cab,data);
 
         EnsureRealFftReady(cab);
         cab->ring_head = (cab->ring_head + 1U) % CABINET_IR_PARTITION_COUNT;
@@ -552,11 +660,11 @@ void CabinetIRProcess(struct CabinetIRState *cab, float *data, uint16_t frameSiz
         /* 高切 > 20 kHz、低切 < 20 Hz 时旁路，且不更新其状态。 / Bypassed above 20 kHz / below 20 Hz without updating their state. */
         if (!(cab->knobHiCutOld > 20000))
         {
-            arm_biquad_cascade_df1_f32(&cab->lpBiquad, output, output, CABINET_IR_FRAME_SAMPLES);
+            CabinetBiquad(&cab->lpBiquad,output);
         }
         if (!(cab->knobLowCutOld < 20))
         {
-            arm_biquad_cascade_df1_f32(&cab->hpBiquad, output, output, CABINET_IR_FRAME_SAMPLES);
+            CabinetBiquad(&cab->hpBiquad,output);
         }
 
         for (size_t i = 0; i < CABINET_IR_FRAME_SAMPLES; i++)

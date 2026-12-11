@@ -9,6 +9,9 @@
 #include "flexible_primary_store.h"
 #include "flexible_controls.h"
 #ifdef AMPERO_FLEX_PRIMARY
+extern uint8_t UiRedrawFlag;
+#endif
+#ifdef AMPERO_FLEX_PRIMARY
 static FlexWireChain primary_chain;
 static uint8_t primary_ready;
 static unsigned primary_uncertain;
@@ -133,6 +136,7 @@ void FlexPresetInit(FlexWireChain *draft,unsigned example)
 {
     if(!draft) return;
     memset(draft->quick,0,sizeof draft->quick);
+    memset(&draft->assign,0,sizeof draft->assign);
     for(unsigned i=0;i<FLEX_WIRE_SLOTS;i++) FlexPresetSetModel(&draft->slots[i],FLEX_WIRE_EMPTY,0);
     if(example==1 || example==2){
         unsigned c=example==1?DLY_ALGOR_NUM:FX2_DRV_ALGOR_NUM;
@@ -186,7 +190,9 @@ uint8_t FlexPresetApply(const FlexWireChain *draft)
     /* Lost replies leave mode uncertain: always deactivate on next stock recall. */
     if(rc==FLEX_WIRE_OK || rc==FLEX_WIRE_IO || rc==FLEX_WIRE_BUSY) active=1;
 #ifdef AMPERO_FLEX_PRIMARY
-    if(rc==FLEX_WIRE_OK){primary_chain=clean;primary_ready=1;primary_uncertain=0;}
+    if(rc==FLEX_WIRE_OK){
+        primary_chain=clean;primary_ready=1;primary_uncertain=0;FlexPrimaryExpressionReset();
+    }
     else if(rc==FLEX_WIRE_IO || rc==FLEX_WIRE_BUSY) primary_ready=0;
 #endif
     return rc;
@@ -271,6 +277,8 @@ uint8_t FlexPresetSave(unsigned index,const FlexWireChain *draft)
     AlignedRecord r[2]; int state[2],n;
     if(index>=FLEX_PRESET_COUNT || !valid(draft)) return FLEX_WIRE_UNSUPPORTED;
     if(index>=FLEX_LEGACY_MEMORY_COUNT) return FlexLibraryWrite(index,draft);
+    const FlexAssignments unset={0};
+    if(memcmp(&draft->assign,&unset,sizeof unset)) return FLEX_WIRE_UNSUPPORTED;
     for(unsigned i=0;i<FLEX_WIRE_SLOTS;i++)
         if(FlexControlsFind(draft->slots[i].category,draft->slots[i].model)) return FLEX_WIRE_UNSUPPORTED;
     if(!scan(index,r,state,&n)) return FLEX_WIRE_IO;
@@ -332,7 +340,8 @@ static int sound_matches(const FlexWireChain *draft)
 }
 int FlexPrimaryDraftIsApplied(const FlexWireChain *draft)
 {
-    return sound_matches(draft) && !memcmp(primary_chain.quick,draft->quick,sizeof draft->quick);
+    return sound_matches(draft) && !memcmp(primary_chain.quick,draft->quick,sizeof draft->quick) &&
+           !memcmp(&primary_chain.assign,&draft->assign,sizeof draft->assign);
 }
 
 unsigned FlexQuickKnobCount(const FlexWireSlot *s)
@@ -407,6 +416,125 @@ uint8_t FlexPrimaryLiveSlot(const FlexWireChain *draft,unsigned slot)
         primary_uncertain&=~mask;
     } else if(rc==FLEX_WIRE_IO) primary_uncertain|=mask;
     return rc;
+}
+
+void FlexAssignmentsSlotChanged(FlexAssignments *a,unsigned from,unsigned to)
+{
+    for(unsigned i=0;i<FLEX_QUICK_COUNT;++i) {
+        unsigned v=a->ctrl[i], slot=v&15u;
+        if(slot==from) a->ctrl[i]=to?(v&0xf0u)|to:0;
+        else if(to && slot==to) a->ctrl[i]=(v&0xf0u)|from;
+    }
+    unsigned slot=a->exp_target&15u;
+    if(slot==from) {
+        if(to) a->exp_target=(a->exp_target&0xf0u)|to;
+        else a->exp_target=a->exp_knob=a->heel=a->toe=0;
+    } else if(to && slot==to) a->exp_target=(a->exp_target&0xf0u)|from;
+}
+
+int FlexIsExpressionKnob(const FlexWireSlot *s,unsigned k)
+{
+    return k<FlexQuickKnobCount(s) && k!=FlexLearnKnob(s->category,s->model) &&
+           FlexPresetParamMax(s,k)>FlexPresetKnobMin(s,k);
+}
+
+static unsigned exp_position,exp_pending;
+static uint32_t exp_last;
+
+void FlexPrimaryExpressionReset(void)
+{
+    exp_pending=0;
+}
+
+uint8_t FlexPrimarySetAssignments(const FlexAssignments *assign)
+{
+    if(!primary_ready || !assign) return FLEX_WIRE_UNSUPPORTED;
+    for(unsigned i=0;i<FLEX_QUICK_COUNT;++i) {
+        unsigned v=assign->ctrl[i], slot=v&15u;
+        if(!v) continue;
+        if(!slot || slot>FLEX_WIRE_SLOTS || v>=2*FLEX_CTRL_LEARN) return FLEX_WIRE_UNSUPPORTED;
+        const FlexWireSlot *s=&primary_chain.slots[slot-1];
+        if(s->category==FLEX_WIRE_EMPTY ||
+           (v>=FLEX_CTRL_LEARN && FlexLearnKnob(s->category,s->model)>=FlexQuickKnobCount(s)))
+            return FLEX_WIRE_UNSUPPORTED;
+    }
+    unsigned t=assign->exp_target&15u;
+    if(t>FLEX_EXP_VOLUME || assign->exp_target>>4>=FLEX_EXP_COUNT ||
+       assign->heel>100 || assign->toe>100 ||
+       (t && t!=FLEX_EXP_VOLUME && !FlexIsExpressionKnob(&primary_chain.slots[t-1],assign->exp_knob)))
+        return FLEX_WIRE_UNSUPPORTED;
+    if(primary_chain.assign.exp_target!=assign->exp_target ||
+       primary_chain.assign.exp_knob!=assign->exp_knob ||
+       primary_chain.assign.heel!=assign->heel || primary_chain.assign.toe!=assign->toe) {
+        FlexPrimaryExpressionReset();
+        if(t!=FLEX_EXP_VOLUME) {uint16_t v; GetPalVol(&v); if(v!=255) SetPalVol(255);}
+    }
+    primary_chain.assign=*assign;
+    return FLEX_WIRE_OK;
+}
+
+uint8_t FlexPrimaryRunCtrl(unsigned control)
+{
+    if(!primary_ready || control>=FLEX_QUICK_COUNT) return FLEX_WIRE_UNSUPPORTED;
+    const unsigned v=primary_chain.assign.ctrl[control], slot=v&15u;
+    if(!slot || slot>FLEX_WIRE_SLOTS || v>=2*FLEX_CTRL_LEARN) return FLEX_WIRE_UNSUPPORTED;
+    FlexWireChain d=primary_chain;
+    FlexWireSlot *s=&d.slots[slot-1];
+    if(s->category==FLEX_WIRE_EMPTY) return FLEX_WIRE_UNSUPPORTED;
+    unsigned k=FlexLearnKnob(s->category,s->model);
+    if(v>=FLEX_CTRL_LEARN) {
+        if(!s->on || k>=FlexQuickKnobCount(s)) return FLEX_WIRE_UNSUPPORTED;
+        if(s->knobs[k]) return FLEX_WIRE_BUSY;
+        if(!FlexPresetChangeValue(s,k,1)) return FLEX_WIRE_UNSUPPORTED;
+        unsigned rc=FlexPrimaryLiveSlot(&d,slot-1);
+        if(rc==FLEX_WIRE_OK) UiRedrawFlag=0xff;
+        return rc;
+    }
+    /* Full Apply may reload overlays. Do not interrupt a Learn elsewhere. */
+    for(unsigned i=0;i<FLEX_WIRE_SLOTS;++i) {
+        const FlexWireSlot *a=&d.slots[i];
+        k=FlexLearnKnob(a->category,a->model);
+        if(k<FLEX_WIRE_KNOBS && a->knobs[k]) return FLEX_WIRE_BUSY;
+    }
+    s->on=!s->on;
+    return FlexPresetApply(&d);
+}
+
+void FlexPrimaryExpressionQueue(unsigned position)
+{
+    if(position<=255 && primary_ready && (primary_chain.assign.exp_target&15u)) {
+        exp_position=position;
+        exp_pending=1;
+    }
+}
+
+void FlexPrimaryExpressionPoll(uint32_t now)
+{
+    if(!exp_pending || (uint32_t)(now-exp_last)<30) return;
+    exp_last=now; exp_pending=0;
+    uint16_t connection;
+    GetEXP2ConnectType(&connection);
+    if(!primary_ready || connection!=0) return;
+    const FlexAssignments *a=&primary_chain.assign;
+    const unsigned t=a->exp_target&15u, shape=a->exp_target>>4;
+    if(!t || t>FLEX_EXP_VOLUME || shape>=FLEX_EXP_COUNT || a->heel>100 || a->toe>100) return;
+    extern uint8_t CurveExp[256],CurveLog[256];
+    int pos=shape==1?CurveExp[exp_position]:shape==2?CurveLog[exp_position]:exp_position;
+    int32_t ratio=(int32_t)a->heel*255+((int32_t)a->toe-a->heel)*pos;
+    if(t==FLEX_EXP_VOLUME) {
+        uint16_t old,value=(uint16_t)((ratio+50)/100);
+        GetPalVol(&old); if(old!=value) SetPalVol(value);
+        return;
+    }
+    FlexWireChain d=primary_chain;
+    FlexWireSlot *s=&d.slots[t-1];
+    unsigned k=a->exp_knob;
+    if(!s->on || !FlexIsExpressionKnob(s,k)) return;
+    unsigned lo=FlexPresetKnobMin(s,k),hi=FlexPresetParamMax(s,k);
+    if(hi>UINT16_MAX) hi=UINT16_MAX;
+    if(hi<=lo) return;
+    if(FlexPresetChangeValue(s,k,lo+((uint32_t)ratio*(hi-lo)+12750u)/25500u) &&
+       FlexPrimaryLiveSlot(&d,t-1)==FLEX_WIRE_OK) UiRedrawFlag=0xff;
 }
 
 void FlexPrimaryPollLearn(uint32_t now)

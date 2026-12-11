@@ -43,11 +43,24 @@ static struct {
 #endif
 _Static_assert(sizeof(State)<76u*1024u,"fixed denoise history");
 _Static_assert(sizeof(State)==(BACKGROUND?72320:70268),"update audited denoise SDRAM extent");
+/* All inputs to these clamps are finite after audio sanitization and
+ * profile validation. Lower to FPv5 max/min without flag transfers. */
+#if defined(__clang__) && defined(__ARM_ARCH_7EM__) && defined(__ARM_FP) && (__ARM_FP & 4)
+#define denMin __builtin_fminf
+#define denMax __builtin_fmaxf
+#else
+#define denMin am_minf
+#define denMax am_maxf
+#endif
 static float interp(float x,float y,float f){return x+f*(y-x);}
 static float presence(float ratio)
 {
-    float pos=am_minf(256,am_maxf(0,ratio*8));unsigned i=(unsigned)pos;
-    return i<256?interp(S.sppTable[i],S.sppTable[i+1],pos-i):S.sppTable[i];
+    /* Nonnegative spectral powers / positive noise estimates. Preserve
+     * bounds even for corrupt input before converting to a table index. */
+    union {float f; uint32_t u;} bits={ratio};
+    if(bits.u>=0x42000000u)return S.sppTable[ratio<=0.f?0:256];
+    const float pos=ratio*8.f;unsigned i=(unsigned)pos;
+    return interp(S.sppTable[i],S.sppTable[i+1],pos-i);
 }
 static float lsaCorrection(float v)
 {
@@ -142,15 +155,15 @@ _Static_assert(sizeof(Complex)==2*sizeof(float),"packed FFT complex pair");
 static inline void fft_pairs(Complex *base,unsigned halfBytes,
                              Complex w,Complex wa,Complex wb)
 {
-    uintptr_t scratch;
+    uintptr_t scratch, row1, row2;
     __asm__ volatile (
         "1:\n\t"
         "vldmia %[p], {s0-s1}\n\t"
-        "add %[y],%[p],%[half]\n\t"
-        "vldmia %[y], {s2-s3}\n\t"
-        "add %[y],%[y],%[half]\n\t"
-        "vldmia %[y], {s4-s5}\n\t"
-        "add %[y],%[y],%[half]\n\t"
+        "add %[q],%[p],%[half]\n\t"
+        "vldmia %[q], {s2-s3}\n\t"
+        "add %[r],%[q],%[half]\n\t"
+        "vldmia %[r], {s4-s5}\n\t"
+        "add %[y],%[r],%[half]\n\t"
         "vldmia %[y], {s6-s7}\n\t"
         "vnmul.f32 s8,s3,%[wi]\n\t"
         "vmul.f32 s9,s3,%[wr]\n\t"
@@ -182,13 +195,11 @@ static inline void fft_pairs(Complex *base,unsigned halfBytes,
         "vsub.f32 s8,s0,s10\n\t" "vsub.f32 s9,s1,s11\n\t"
         "vstmia %[p], {s4-s5}\n\t"
         "vstmia %[y], {s8-s9}\n\t"
-        "sub %[y],%[y],%[half]\n\t"
-        "vstmia %[y], {s6-s7}\n\t"
-        "sub %[y],%[y],%[half]\n\t"
-        "vstmia %[y], {s2-s3}\n\t"
+        "vstmia %[r], {s6-s7}\n\t"
+        "vstmia %[q], {s2-s3}\n\t"
         "add %[p],%[p],%[half],lsl #2\n\t"
         "cmp %[p],%[end]\n\t" "blo 1b"
-        : [p] "+&r"(base), [y] "=&r"(scratch)
+        : [p] "+&r"(base), [y] "=&r"(scratch), [q] "=&r"(row1), [r] "=&r"(row2)
         : [end] "r"(S.work+N), [half] "r"(halfBytes),
           [wr] "t"(w.re), [wi] "t"(w.im), [ar] "t"(wa.re), [ai] "t"(wa.im),
           [br] "t"(wb.re), [bi] "t"(wb.im)
@@ -308,12 +319,36 @@ static void pair(unsigned s,int inverse,unsigned phase)
     const unsigned split=3u*end/4u;
     pairPart(s,inverse,phase==2?split:0,phase==1?split:end);
 }
+/* A ten-bit reversal fixes the 32 palindromes; every other index belongs
+ * to one of 496 disjoint swaps. Reuse the former lookup storage to stream
+ * these pairs on inverse transforms; capture needs only one ARM RBIT. */
+_Static_assert(N==1024,"10-bit FFT reversal");
+static inline unsigned reverse10(unsigned i)
+{
+#if defined(__ARM_ARCH_7EM__) && defined(__clang__)
+    return __builtin_bitreverse32(i)>>22;
+#elif defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__GNUC__)
+    unsigned reversed;
+    __asm__("rbit %0,%1" : "=r"(reversed) : "r"(i));
+    return reversed>>22;
+#else
+    unsigned r=0;
+    for(unsigned j=0;j<10;++j){r=(r<<1)|(i&1);i>>=1;}
+    return r;
+#endif
+}
 static __attribute__((noinline)) void fillWindow(unsigned cursor,unsigned first,unsigned last)
 {
-    for(unsigned i=first;i<last;++i) {
-      unsigned at=(cursor+RING-N+i)%RING;
-      const float w=S.window[i]/N;
-      S.work[S.reverse[i]]=(Complex){S.input[at].re*w,S.input[at].im*w};
+    unsigned at=(cursor+RING-N+first)%RING;
+    while(first<last) {
+      const unsigned span=last-first<RING-at?last-first:RING-at;
+      const Complex *input=S.input+at;
+      const unsigned end=first+span;
+      for(;first<end;++first,++input) {
+        const float w=S.window[first]/N;
+        S.work[reverse10(first)]=(Complex){input->re*w,input->im*w};
+      }
+      at=0;
     }
 }
 static void capture() {
@@ -477,18 +512,21 @@ static void gains(unsigned first,unsigned last) {
         const float noise=centerMean*frameNoiseScale,spp=presence(ratio*sensitivity);
         S.trackSum[band]+=spp*noise+(1-spp)*centerPower;S.meanSum[band]+=centerMean;
       }
-      const float gamma=am_maxf(1.e-6f,am_minf(1.e6f,ratio));
-      const float instant=am_maxf(0.f,gamma-1);
+      const float gamma=denMax(1.e-6f,denMin(1.e6f,ratio));
+      const float instant=denMax(0.f,gamma-1);
       const float localPower=.25f*leftPower+.5f*centerPower+.25f*rightPower;
       const float localNoise=(.25f*leftMean+.5f*centerMean+.25f*rightMean)*factor;
       leftPower=centerPower;centerPower=rightPower;
       leftMean=centerMean;centerMean=rightMean;
       const float probability=presence(localPower/localNoise);
-      const float onset=am_maxf(0.f,am_minf(1.f,(localPower-b->local)/(localPower+localNoise)));
+      /* Both powers are nonnegative and localNoise is positive, so
+       * a rising bin's numerator cannot exceed its denominator. */
+      const float onset=localPower>b->local?
+          (localPower-b->local)/(localPower+localNoise):0.f;
       const float alpha=.98f-transient*onset*probability;
-      const float xi=am_maxf(.001f,alpha*b->cleanPower*inverse+(1-alpha)*instant);
+      const float xi=denMax(.001f,alpha*b->cleanPower*inverse+(1-alpha)*instant);
       const float w=xi/(1+xi);
-      const float lsa=am_maxf(floor,am_minf(1.f,w*lsaCorrection(w*gamma)));
+      const float lsa=denMax(floor,denMin(1.f,w*lsaCorrection(w*gamma)));
       // OM-LSA's geometric presence mixture, floor^(1-P) * lsa^P. The former
       // arithmetic mixture doubled the gain of a P=0.05 noise bin at a 36 dB
       // REDUCT, which left warbling residue instead of a lower floor.
@@ -504,8 +542,8 @@ static void track() {
     // Each wide band follows its noise estimate in about 0.25 s at ADAPT 100 %.
     const float rate=S.frameAdapt*.02f;
     for(unsigned b=FIRST;b<BANDS;++b) {
-      const float estimate=S.trackSum[b]/am_maxf(1.e-30f,S.meanSum[b]*S.bias[b]);
-      S.scale[b]=am_maxf(.25f,am_minf(8.f,S.scale[b]+rate*(estimate-S.scale[b])));
+      const float estimate=S.trackSum[b]/denMax(1.e-30f,S.meanSum[b]*S.bias[b]);
+      S.scale[b]=denMax(.25f,denMin(8.f,S.scale[b]+rate*(estimate-S.scale[b])));
     }
     // One profile scale from the third-lowest band above 2 kHz: a rig's noise
     // moves as a whole, while music rarely fills every band at once. Drops are
@@ -530,7 +568,7 @@ static __attribute__((noinline)) void applySingle(unsigned k,unsigned lo,unsigne
     float neighbor=.25f*S.bin[lo].target+.5f*b->target+.25f*S.bin[hi].target;
     // Smooth valleys but don't reduce narrow musical peaks below their own
     // estimate. The DD estimator handles isolated random noise peaks.
-    float target=b->target+smoothing*am_maxf(0.f,neighbor-b->target);
+    float target=b->target+smoothing*denMax(0.f,neighbor-b->target);
     // A partial that has been present for a while releases slowly, so a
     // decaying note keeps its tail; a brief noise blip still closes fast.
     const float hold=holdCoeff*b->history;
@@ -551,7 +589,7 @@ static void apply(unsigned first,unsigned last) {
         return;
     }
     const float smoothing=S.frameSmooth;
-    const float holdCoeff=am_minf(.95f,1.6f*smoothing);
+    const float holdCoeff=denMin(.95f,1.6f*smoothing);
     const float release=.5f-.45f*smoothing;
     if(first==0u) {
         applySingle(0u,0u,1u,smoothing,holdCoeff,release);
@@ -563,7 +601,7 @@ static void apply(unsigned first,unsigned last) {
       float neighbor=.25f*b[-1].target+.5f*b->target+.25f*b[1].target;
       // Smooth valleys but don't reduce narrow musical peaks below their own
       // estimate. The DD estimator handles isolated random noise peaks.
-      float target=b->target+smoothing*am_maxf(0.f,neighbor-b->target);
+      float target=b->target+smoothing*denMax(0.f,neighbor-b->target);
       // A partial that has been present for a while releases slowly, so a
       // decaying note keeps its tail; a brief noise blip still closes fast.
       const float hold=holdCoeff*b->history;
@@ -660,18 +698,9 @@ static __attribute__((noinline)) void runSpectralJob(void)
       case 9:gains(430,BINS);track();break;
       case 10:apply(0,256);break;
       case 11:apply(256,BINS);
-        /* For fixed 1024 points, i=32*hi+lo and reverse(i)=32*rev5(lo)+rev5(hi).
-         * i<reverse(i) exactly when hi<rev5(lo): equality also forces
-         * lo==rev5(hi), a fixed point. This visits each disjoint pair once.
-         * Precompute stride partners from the existing 10-bit reverse
-         * lookup. Exclude fixed points; high side is strictly below partner. */
-        _Static_assert(N==1024, "10-bit FFT reversal");
-        for(unsigned lo=0;lo<32;++lo) {
-            const unsigned revlo=S.reverse[lo];
-            for(unsigned hi=0;hi<(revlo>>5);++hi) {
-                const unsigned i=32u*hi+lo, r=revlo+(S.reverse[hi]>>5);
-                const Complex z=S.work[i]; S.work[i]=S.work[r]; S.work[r]=z;
-            }
+        for(unsigned j=0;j<N-32;j+=2){
+            const unsigned i=S.reverse[j],r=S.reverse[j+1];
+            const Complex t=S.work[i]; S.work[i]=S.work[r];S.work[r]=t;
         }
         pair(1,1,0);break;
       case 12:pair(3,1,0);pair(5,1,0);break;
@@ -740,17 +769,11 @@ static void init(uint16_t*k,uint16_t*t)
 #if BACKGROUND
     memset(&Bg,0,sizeof Bg);
 #endif
+    unsigned swaps=0;
     for(unsigned i=0;i<N;i++){
+        const unsigned r=reverse10(i);
+        if(i<r){S.reverse[swaps++]=i; S.reverse[swaps++]=r;}
         float s=fft_sine(AM_PI*i/N);S.window[i]=s*s;
-#if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__GNUC__)
-        unsigned reversed;
-        __asm__("rbit %0,%1" : "=r"(reversed) : "r"(i));
-        S.reverse[i]=(uint16_t)(reversed>>(32-10));
-#else
-        unsigned v=i,r=0;
-        for(unsigned j=0;j<10;j++){r=(r<<1)|(v&1);v>>=1;}
-        S.reverse[i]=r;
-#endif
     }
     for(unsigned i=0;i<N/2;i++){
         float a=-AM_TWO_PI*i/N;

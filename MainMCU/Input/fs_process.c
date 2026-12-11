@@ -30,6 +30,10 @@ uint32_t FS_Process(void *Message)
 			}
 			else if (msg->u64.val == key_short_held && Double_Hold_flag == 0)
 			{
+#ifdef AMPERO_FLEX_PRIMARY
+                GetFS_Fun(FSNUM_FS1TAP,&FS_Fun);
+                if(FS_Fun!=FS_PATCH_DEC) return 0;
+#endif
 				if (HardwareParamter.FsMode[0] == 0)
 				{
 					HardwareParamter.FsMode[0] = 1;

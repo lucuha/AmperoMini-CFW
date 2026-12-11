@@ -305,7 +305,7 @@ static unsigned count(const FlexWireSlot *s)
 
 /* Names returned by the legacy catalog and USB banks have different lengths.
  * Keep the slot/index prefix visible and truncate only the display copy. */
-static void model_label(const FlexWireSlot *s, char *out, unsigned cap)
+void FlexScreenModelLabel(const FlexWireSlot *s, char *out, unsigned cap)
 {
     const char *name = "Unavailable";
     unsigned n = 0;
@@ -473,7 +473,7 @@ static void refresh_picker(WM_HWIN h,const FlexWireSlot *s)
             const FlexWireSlot item={.category=g,.model=model};
             int same=s->category==g && s->model==model;
             if(same) { t[0]='>'; t[1]=' '; }
-            model_label(&item,t+(same?2:0),sizeof t-(same?2:0));
+            FlexScreenModelLabel(&item,t+(same?2:0),sizeof t-(same?2:0));
             label(h,PICK_FIRST+i,t);
             break;
         }
@@ -482,7 +482,7 @@ static void refresh_picker(WM_HWIN h,const FlexWireSlot *s)
             const FlexWireSlot *slot=&draft.slots[index];
             digits(t,index+1); strcat(t,". ");
             unsigned prefix=strlen(t);
-            if(count(slot)) model_label(slot,t+prefix,sizeof t-prefix);
+            if(count(slot)) FlexScreenModelLabel(slot,t+prefix,sizeof t-prefix);
             else strcat(t,"No controls");
             label(h,PICK_FIRST+i,t);
             break;
@@ -535,7 +535,7 @@ static void refresh(WM_HWIN h)
 #endif
     unsigned group=display_group(s->category,s->model);
     label(h,GROUP,group<GUI_COUNTOF(groups)?groups[group]:"Empty");
-    if (valid) model_label(s,t,sizeof t);
+    if (valid) FlexScreenModelLabel(s,t,sizeof t);
     label(h,MODEL,valid ? t : "Choose an effect...");
     label(h,TOGGLE,valid ? (s->on ? "Enabled" : "Bypassed") : "Empty");
     if (parameter >= n) parameter=0;
@@ -840,6 +840,9 @@ static unsigned pick_release(FlexWireSlot *s,int id)
                 if(rc!=FLEX_WIRE_OK) return rc;
                 *s=next;
                 /* Don't reattach an old assignment if its model reappears. */
+#ifdef AMPERO_FLEX_PRIMARY
+                FlexAssignmentsSlotChanged(&draft.assign,selected+1,0);
+#endif
                 for(unsigned q=0;q<FLEX_QUICK_COUNT;++q)
                     if(draft.quick[q].slot==selected+1)
                         draft.quick[q]=(FlexQuick){.slot=UINT8_MAX};
@@ -935,15 +938,23 @@ static void released(WM_HWIN h, int id)
         break;
     case PREV: case NEXT:
         if (!choose(s,id==PREV ? -1 : 1)) msg="No other model. Tap the category to change it.";
-        else for(unsigned q=0;q<FLEX_QUICK_COUNT;++q)
-            if(draft.quick[q].slot==selected+1)
-                draft.quick[q]=(FlexQuick){.slot=UINT8_MAX};
+        else {
+#ifdef AMPERO_FLEX_PRIMARY
+            FlexAssignmentsSlotChanged(&draft.assign,selected+1,0);
+#endif
+            for(unsigned q=0;q<FLEX_QUICK_COUNT;++q)
+                if(draft.quick[q].slot==selected+1)
+                    draft.quick[q]=(FlexQuick){.slot=UINT8_MAX};
+        }
         parameter=0; break;
     case TOGGLE: if (s->category<10) s->on=!s->on; break;
     case LEFT: case RIGHT:
         if ((id==LEFT && selected>0) || (id==RIGHT && selected<8)) {
             unsigned to=id==LEFT ? selected-1 : selected+1;
             FlexWireSlot tmp=*s; *s=draft.slots[to]; draft.slots[to]=tmp;
+#ifdef AMPERO_FLEX_PRIMARY
+            FlexAssignmentsSlotChanged(&draft.assign,selected+1,to+1);
+#endif
             for(unsigned q=0;q<FLEX_QUICK_COUNT;++q) {
                 if(draft.quick[q].slot==selected+1) draft.quick[q].slot=to+1;
                 else if(draft.quick[q].slot==to+1) draft.quick[q].slot=selected+1;
@@ -963,7 +974,18 @@ static void released(WM_HWIN h, int id)
     case MEM: picker=MEMORIES; pick_page=memory/PICK_ROWS; break;
     case MEM_PREV: memory=(memory+FLEX_PRESET_COUNT-1)%FLEX_PRESET_COUNT; msg="Select a memory, then Load or Save."; break;
     case MEM_NEXT: memory=(memory+1)%FLEX_PRESET_COUNT; msg="Select a memory, then Load or Save."; break;
-    case LOAD: case SAVE: case BLANK: case DUAL: case DRIVE:
+    case LOAD: case SAVE:
+#ifdef AMPERO_FLEX_PRIMARY
+        if(id==SAVE && memory<FLEX_LEGACY_MEMORY_COUNT) {
+            const FlexAssignments unset={0};
+            if(memcmp(&draft.assign,&unset,sizeof unset)) {
+                notice(h,"Use Memory 9-64 to save CTRL / EXP assignments.");
+                return;
+            }
+        }
+#endif
+    /* fall through to the shared confirmation and action path. */
+    case BLANK: case DUAL: case DRIVE:
         if (was!=(unsigned)id) {
             confirm=id; msg=id==SAVE ? "Tap Confirm save to overwrite this memory." : "Tap again to replace the draft. Live sound is unchanged."; break;
         }

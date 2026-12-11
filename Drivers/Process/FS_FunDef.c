@@ -4,6 +4,9 @@
  */
 
 #include "FS_FunDef.h"
+#ifdef AMPERO_FLEX_PRIMARY
+#include "flexible_preset.h"
+#endif
 
 static void SelePatch1(uint16_t HoldFlag, uint32_t tick);
 static void SelePatch2(uint16_t HoldFlag, uint32_t tick);
@@ -633,6 +636,10 @@ static void CTRL_TAP(uint16_t HoldFlag, uint32_t tick)
 		}
 		else
 		{
+#ifdef AMPERO_FLEX_PRIMARY
+            FS_CTRL_1(HoldFlag,tick);
+            return;
+#endif
 			GetCTRLModeBit(0,CTRLMode);
 			for(int i=0;i<MAX_ALGOR_NUM;i++)
 			{
@@ -782,7 +789,13 @@ void CTRL_FUNC(uint16_t index)
 
 static void FS_CTRL_1(uint16_t HoldFlag, uint32_t tick)
 {
+#ifdef AMPERO_FLEX_PRIMARY
+    (void)HoldFlag;
+    (void)tick;
+    if(FlexPrimaryRunCtrl(0)!=FLEX_WIRE_OK) return;
+#else
     CTRL_FUNC(0);
+#endif
     uint16_t CTRL_TAP_Fun;
     GetCTRL_ModeLED(&CTRL_TAP_Fun);
     SetCTRL_ModeLED(!CTRL_TAP_Fun);
@@ -790,7 +803,11 @@ static void FS_CTRL_1(uint16_t HoldFlag, uint32_t tick)
 
 static void FS_CTRL_2(uint16_t HoldFlag, uint32_t tick)
 {
+#ifdef AMPERO_FLEX_PRIMARY
+    if(FlexPrimaryRunCtrl(1)!=FLEX_WIRE_OK) return;
+#else
     CTRL_FUNC(1);
+#endif
 	uint16_t CTRL2_FS_Fun;
     GetCTRL2_FS(&CTRL2_FS_Fun);
     SetCTRL2_FS(!CTRL2_FS_Fun);
@@ -798,7 +815,11 @@ static void FS_CTRL_2(uint16_t HoldFlag, uint32_t tick)
 
 static void FS_CTRL_3(uint16_t HoldFlag, uint32_t tick)
 {
+#ifdef AMPERO_FLEX_PRIMARY
+    if(FlexPrimaryRunCtrl(2)!=FLEX_WIRE_OK) return;
+#else
     CTRL_FUNC(2);
+#endif
 	uint16_t CTRL3_FS_Fun;
     GetCTRL3_FS(&CTRL3_FS_Fun);
     SetCTRL3_FS(!CTRL3_FS_Fun);

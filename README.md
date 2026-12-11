@@ -23,6 +23,8 @@ The result is `build/cfw/Ampero_Mini_USB.bin`. The build never writes to your pe
 ## Controls and PC tools
 
 - On the device, open Free Chain. Tap a slot and choose a category/model, tap a parameter to edit, and use **Apply** to audition the chain. **Save patch** saves a user preset. Factory patches are read-only.
+- **Home → CTRL/EXP** assigns CTRL 1–3 to a Free Chain slot for **On / Off** or **Start LEARN** on CHR Denoise / CHR Noise Red. Hold the left footswitch to swap between the previous-preset shortcut and CTRL 1 (default switch setup). A short press runs the selected action.
+- The same screen assigns Home 1–3 and an expression pedal (volume or one parameter, heel/toe range, and curve). **Save patch** retains the assignments in a user patch. Back up before saving if you may return to earlier firmware: older builds cannot reliably read the latest saved group after this format upgrade.
 - To see supported files and upload options for [NAM A2 Lite](Effects/nam_a2/README.md) and user IRs, run `python Effects/nam_a2/nam_usb.py --help` or `python Tools/ir_usb.py --help`. The upload tools require a local MIDI backend.
 - [Response Lab](Tools/response_lab/README.md) measures individual effects using the build's ELF files on your PC. No pedal or firmware update is needed to use it.
 

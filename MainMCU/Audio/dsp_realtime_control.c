@@ -3332,9 +3332,64 @@ uint8_t ADSP_FlexLearnWindow(FlexLearnWindow *window)
         (p[1] == FLEX_LEARN_TRIPPED) != (fields[4] != 0) ||
         ((p[1] == FLEX_LEARN_TAIL || p[1] == FLEX_LEARN_FINISHED) && !fields[5]))
         return 0;
+    uint32_t run = 0;
+    if (p[FLEX_LEARN_PEAK_CAP] == FLEX_LEARN_PEAK_VERSION)
+        (void)flex_spi_read32(p + FLEX_LEARN_RUN_ID, &run);
     *window = (FlexLearnWindow){.state=p[1], .slot=p[2], .peak=fields[0], .period=fields[1],
                                .blocks=fields[2], .busy=fields[3], .trip_at=fields[4],
-                               .learned_at=fields[5]};
+                               .learned_at=fields[5], .peak_run=run,
+                               .capture_available=p[FLEX_LEARN_CAPTURE_CAP]==FLEX_LEARN_CAPTURE_VERSION};
+    return 1;
+}
+
+uint8_t ADSP_FlexLearnPeak(const FlexLearnWindow *window, FlexLearnPeak *peak)
+{
+    _Static_assert(FLEX_LEARN_PEAK_PAYLOAD <= SPI_BUFF_LEN - MIDI_HEAD_SIZE - MIDI_TAIL_SIZE,
+                   "Learn peak reply does not fit in SPI payload");
+    if (!window->peak_run || !window->peak || !flex_spi_transfer(FLEX_WIRE_LEARN_PEAK,NULL,0))
+        return 0;
+    const uint8_t *p = SPI_RecPack + MIDI_HEAD_SIZE;
+    uint32_t run, block, done;
+    if (p[0]!=FLEX_LEARN_PEAK_VERSION || p[1]!=window->slot ||
+        !flex_spi_read32(p+2,&run) || run!=window->peak_run ||
+        !flex_spi_read32(p+10,&block) || block==0 || block>window->blocks ||
+        !flex_spi_read32(p+18,&done) || done!=window->learned_at)
+        return 0;
+    uint32_t remaining=window->peak;
+    FlexLearnPeak parsed={.block=block, .done=done};
+    for (unsigned i=0; i<FLEX_TIME_TOTAL; ++i) {
+        if (!flex_spi_read32(p+26+8*i,&parsed.cycles[i]) || parsed.cycles[i]>remaining)
+            return 0;
+        remaining-=parsed.cycles[i];
+    }
+    if (remaining) return 0;
+    parsed.cycles[FLEX_TIME_TOTAL]=window->peak;
+    *peak=parsed;
+    return 1;
+}
+
+uint8_t ADSP_FlexLearnCapture(const FlexLearnWindow *window, FlexLearnCapture *capture)
+{
+    _Static_assert(sizeof *capture==4*FLEX_LEARN_CAPTURE_VALUES &&
+                   FLEX_LEARN_CAPTURE_PAYLOAD <= SPI_BUFF_LEN - MIDI_HEAD_SIZE - MIDI_TAIL_SIZE,
+                   "Capture comparison layout/transport mismatch");
+    if (!window->peak_run || !window->capture_available || window->learned_at<2 ||
+        window->learned_at>window->blocks || window->trip_at ||
+        !flex_spi_transfer(FLEX_WIRE_LEARN_CAPTURE,NULL,0))
+        return 0;
+    const uint8_t *p = SPI_RecPack + MIDI_HEAD_SIZE;
+    uint32_t run, done, v[FLEX_LEARN_CAPTURE_VALUES];
+    if (p[0]!=FLEX_LEARN_CAPTURE_VERSION || p[1]!=window->slot ||
+        !flex_spi_read32(p+2,&run) || run!=window->peak_run ||
+        !flex_spi_read32(p+10,&done) || done!=window->learned_at)
+        return 0;
+    for (unsigned i=0;i<FLEX_LEARN_CAPTURE_VALUES;++i)
+        if (!flex_spi_read32(p+18+8*i,&v[i]))
+            return 0;
+    if (!v[4] || !v[5] || v[0]>v[2] || v[2]>v[4] ||
+                          v[1]>v[3] || v[3]>v[5] || v[4]>window->peak || v[5]>window->peak)
+        return 0;
+    memcpy(capture,v,sizeof v);
     return 1;
 }
 

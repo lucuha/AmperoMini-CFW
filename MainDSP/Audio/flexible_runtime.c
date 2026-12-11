@@ -753,7 +753,17 @@ static __attribute__((noinline)) int process_chain(float *samples, uint16_t coun
 #ifdef AMPERO_AUDIO_PROFILE
             audio_profile_stage = AUDIO_STAGE_CAPTURE;
 #endif
-            if (NrProfileCapture(i,profile_kinds[i],profiles[i])) {
+            int captured;
+#if defined(AMPERO_AUDIO_PROFILE) && defined(AMPERO_CHLORINE_PREVIEW)
+            if (denoise && audio_learn_capture_slot==i+1) {
+                const uint32_t before=DWT->CYCCNT;
+                captured=NrProfileCapture(i,profile_kinds[i],profiles[i]);
+                audio_learn_capture_cycles=DWT->CYCCNT-before;
+                audio_learn_capture_seen=1;
+            } else
+#endif
+                captured=NrProfileCapture(i,profile_kinds[i],profiles[i]);
+            if (captured) {
                 unsigned k=FlexLearnKnob(slot->category,slot->model);
                 if(k<FLEX_WIRE_KNOBS && slot->knobs[k]) learn_status |= 1u<<i;
 #ifdef AMPERO_AUDIO_PROFILE

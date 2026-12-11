@@ -787,9 +787,16 @@ static void process(float*d,uint16_t n,volatile uint16_t*k,uint8_t*bp,uint8_t*on
     const float mixTarget=S.params[MIX]*.01f,activeTarget=*on?1.f:0.f;
     const float listenTarget=S.params[LISTEN]?1.f:0.f,levelTarget=*on?S.levelTarget:1.f;
     float mix=S.mix,active=S.active,listen=S.listen,level=S.level;
+    /* The targets are constant throughout a callback. If all four slew
+     * values are already at their targets on entry, the recurrence would
+     * leave them there; skips are not used while any control is moving. */
+    const int settled=mix==mixTarget && active==activeTarget &&
+                      listen==listenTarget && level==levelTarget;
     for(unsigned j=0;j+1<n;j+=2){
-        mix=approach(mix,mixTarget);active=approach(active,activeTarget);
-        listen=approach(listen,listenTarget);level=approach(level,levelTarget);
+        if(!settled) {
+            mix=approach(mix,mixTarget);active=approach(active,activeTarget);
+            listen=approach(listen,listenTarget);level=approach(level,levelTarget);
+        }
         const float wetMix=active*mix;
         const unsigned read=(S.clock+RING-LATENCY)%RING;
         const Complex dry=S.input[read];

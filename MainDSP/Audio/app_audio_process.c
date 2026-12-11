@@ -759,6 +759,13 @@ void audio_process_task(void)
 #if defined(AMPERO_FLEX_CHAIN) || defined(AMPERO_AUDIO_PROFILE)
     const uint32_t end_cycle = DWT->CYCCNT;
 #endif
+#if defined(AMPERO_AUDIO_PROFILE) && defined(AMPERO_FLEX_CHAIN)
+    /* Preserve this block's trace only at a new Learn maximum. The score
+     * stops at end_cycle; checkpoint copying is a small diagnostic cost
+     * after the measured audio, and completes before accepting new work. */
+    if (audio_learn_active)
+        (void)audio_learn_capture_peak(ready_cycle,end_cycle-ready_cycle);
+#endif
     audio_ready_flag = 0;
 #ifdef AMPERO_AUDIO_PROFILE
     audio_profile_stage = AUDIO_STAGE_OTHER;

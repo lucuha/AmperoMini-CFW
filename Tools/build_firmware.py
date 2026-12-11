@@ -74,7 +74,8 @@ def run(command, *, env=None):
     subprocess.run([str(arg) for arg in command], check=True, env=env)
 
 
-def build_target(name, gcc, work, generated, jobs, flex=False, nam_bank=False, chlorine_preview=False, audio_profile=False, flex_primary=False, tuned=False):
+def build_target(name, gcc, work, generated, jobs, flex=False, nam_bank=False, chlorine_preview=False, audio_profile=False, flex_primary=False, tuned=False, runtime=None):
+    runtime = os.environ if runtime is None else runtime
     dest = work / name
     dest.mkdir()
     sources, libraries, options = project_inputs(name)
@@ -109,12 +110,18 @@ def build_target(name, gcc, work, generated, jobs, flex=False, nam_bank=False, c
 
     if audio_profile and name == "MainDSP":
         flags += ["-DAMPERO_AUDIO_PROFILE=1"]
+        if flex_primary and chlorine_preview and runtime.get("AMPERO_DENOISE_ITCM") == "1":
+            flags += ["-DAMPERO_DENOISE_ITCM=1"]
+        if flex_primary and chlorine_preview and runtime.get("AMPERO_NR_BACKGROUND") == "1":
+            flags += ["-DAMPERO_NR_BACKGROUND=1"]
     if chlorine_preview:
         flags += ["-DAMPERO_CHLORINE_PREVIEW=1"]
     if nam_bank:
         flags += ["-DAMPERO_FLEX_NAM=1", "-DAMPERO_NAM_BANK=1", "-I" + str(ROOT / "Effects/nam_a2")]
         if name == "MainDSP":
             flags += ["-DAMPERO_NAM_SRC_ITCM=1", "-DAMPERO_NAM_BATCH=1"]
+            if tuned and runtime.get("AMPERO_NAM_RESIDUAL_FMA") == "1":
+                flags += ["-DAMPERO_NAM_RESIDUAL_FMA=1"]
             if flex_primary:
                 flags += ["-DAMPERO_NAM_FAST_DATA=1"]
             sources += [ROOT / "Effects/nam_a2" / f for f in ("nam_a2.c", "device_rate.c")]
@@ -151,11 +158,18 @@ def build_target(name, gcc, work, generated, jobs, flex=False, nam_bank=False, c
 def build(gcc, directory, jobs, prefer_c=True, flex=False, nam_bank=False, chlorine_preview=False, audio_profile=False, flex_primary=False, tuned=False):
     if directory.resolve() == pack_usb.BIN_DIR.resolve():
         raise ValueError("build directory must not be Tools/Bin (contains release inputs)")
+    # The tuned Free Chain build uses the linked profiling clock for the
+    # audio-priority Denoise worker. Select both sides of the overlay ABI.
+    runtime = {
+        "AMPERO_NR_BACKGROUND": "1" if tuned and audio_profile and flex_primary and chlorine_preview else "0",
+        "AMPERO_DENOISE_ITCM": "1" if tuned and audio_profile and flex_primary and chlorine_preview else "0",
+        "AMPERO_NAM_RESIDUAL_FMA": "1" if tuned and nam_bank else "0",
+    }
     directory.mkdir(parents=True, exist_ok=True)
     with pack_usb.packaging_lock(directory), tempfile.TemporaryDirectory(dir=directory) as tmp:
         work = Path(tmp)
         generated = work / "effects"
-        selection_env = dict(os.environ, AMPERO_CHLORINE_PREVIEW="1" if chlorine_preview else "0",
+        selection_env = dict(os.environ, **runtime, AMPERO_CHLORINE_PREVIEW="1" if chlorine_preview else "0",
                              AMPERO_TUNED_BUILD="1" if tuned else "0")
         run([sys.executable, ROOT / "Tools/effects/build_effects.py",
              *(["--prefer-c"] if prefer_c else []), "--output-dir", generated], env=selection_env)
@@ -167,7 +181,7 @@ def build(gcc, directory, jobs, prefer_c=True, flex=False, nam_bank=False, chlor
             run([sys.executable, folder / "gen_src.py", generated / "nam_a2_src_tables.h"])
         apps = []
         for name, capacity in zip(TARGETS, (pack_usb.MCU_APP_CAPACITY, pack_usb.DSP_APP_CAPACITY)):
-            rom, sdram = build_target(name, gcc, work, generated, jobs, flex, nam_bank, chlorine_preview, audio_profile, flex_primary, tuned)
+            rom, sdram = build_target(name, gcc, work, generated, jobs, flex, nam_bank, chlorine_preview, audio_profile, flex_primary, tuned, runtime=runtime)
             app = pack_usb.application_image(rom, sdram, capacity)
             (work / name / (name + ".bin")).write_bytes(app)
             print(f"{name}: ITCM {len(rom):,}, SDRAM {len(sdram):,} bytes", flush=True)

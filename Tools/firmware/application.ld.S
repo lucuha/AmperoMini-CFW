@@ -193,6 +193,15 @@ SECTIONS
         __exidx_end = .;
     } > ITCM :itcm
 
+#if !AMPERO_MCU
+    /* Scratch executable: fully initialized by flex_overlay_load while muted,
+     * not linked into the file-backed ITCM image. */
+    .denoise_itcm (NOLOAD) :
+    {
+        *(.denoise_itcm)
+    } > ITCM :NONE
+#endif
+
     FX_CODE_SECTION(FX1)
     FX_CODE_SECTION(FX2_DRV)
     FX_CODE_SECTION(AMP)

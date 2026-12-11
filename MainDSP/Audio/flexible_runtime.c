@@ -88,8 +88,47 @@ static int ir_complete(unsigned slot)
 static const FlexOverlay *models[FLEX_WIRE_SLOTS];
 static FlexAllocation placement[FLEX_WIRE_SLOTS];
 static algorithmProcess_t process[FLEX_WIRE_SLOTS];
+#ifdef AMPERO_DENOISE_ITCM
+enum { DENOISE_ITCM_BYTES = 20u * 1024u };
+/* One optional fast copy. Keep the original planner and its SDRAM allocation
+ * as a fallback, including the full cost if another instance is present. */
+static uint8_t denoise_code[DENOISE_ITCM_BYTES]
+    __attribute__((section(".denoise_itcm"), aligned(32)));
+static uint8_t *denoise_fast_code(unsigned slot)
+{
+    const FlexWireSlot *s = &current.slots[slot];
+    if (!s->on || s->category != 6 || s->model != 43 ||
+        models[slot]->size[FLEX_CODE] > sizeof denoise_code)
+        return NULL;
+    for (unsigned prior = 0; prior < slot; ++prior)
+        if (models[prior] && current.slots[prior].on &&
+            current.slots[prior].category == 6 && current.slots[prior].model == 43 &&
+            models[prior]->size[FLEX_CODE] <= sizeof denoise_code)
+            return NULL;
+    return denoise_code;
+}
+#endif
+
 static NrProfileHook profiles[FLEX_WIRE_SLOTS];
 static uint8_t profile_kinds[FLEX_WIRE_SLOTS];
+#ifdef FLEX_DENOISE_WORKER
+/* PendSV is the sole scheduler and overlay owner.  No callback from the
+ * lower-priority foreground, and no deferred calls after a chain reload. */
+static uint16_t denoise_worker_want, denoise_worker_supported, denoise_worker_relearn;
+static uint16_t denoise_worker_age[FLEX_WIRE_SLOTS];
+static uint8_t denoise_worker_cursor;
+static void denoise_worker_arm(unsigned slot)
+{
+    if(!(denoise_worker_supported & (1u<<slot)))return;
+    const unsigned arm=profiles[slot](NULL,NR_DEN_BG_ARMABLE);
+    if(arm==NR_DEN_BG_SUPPORTED || arm==NR_DEN_BG_RELEARN) {
+        if(arm==NR_DEN_BG_RELEARN) denoise_worker_relearn |= 1u<<slot;
+        else denoise_worker_relearn &= ~(1u<<slot);
+        denoise_worker_age[slot]=0;
+        denoise_worker_want |= 1u<<slot;
+    }
+}
+#endif
 _Static_assert((int)FLEX_WIRE_SLOTS==(int)NR_PROFILE_SLOTS,"noise profile slot count");
 /* Aligned, atomic view for the SPI IRQ. Zero means no active Free Chain. */
 static volatile uint32_t arena_usage;
@@ -134,7 +173,21 @@ void flex_dsp_usage(volatile uint8_t *data)
         data[2 + region] = packed ? (packed >> (1 + 7 * region)) & 127u : FLEX_USAGE_UNAVAILABLE;
 #ifdef AMPERO_AUDIO_PROFILE
     if (audio_profile.enabled) {
-        data[0] = FLEX_USAGE_DIAG_VERSION;
+        _Static_assert(AUDIO_STAGE_OTHER+1 == FLEX_TRIP_OTHER &&
+                       AUDIO_STAGE_LOAD+1 == FLEX_TRIP_LOAD &&
+                       AUDIO_STAGE_NAM+1 == FLEX_TRIP_NAM &&
+                       AUDIO_STAGE_DENOISE+1 == FLEX_TRIP_DENOISE &&
+                       AUDIO_STAGE_MSG+1 == FLEX_TRIP_MSG &&
+                       AUDIO_STAGE_PRE+1 == FLEX_TRIP_PRE &&
+                       AUDIO_STAGE_POST+1 == FLEX_TRIP_POST &&
+                       AUDIO_STAGE_CAPTURE+1 == FLEX_TRIP_CAPTURE,
+                       "Diagnostic stage IDs must match the wire format");
+        data[0] = FLEX_USAGE_PHASE_VERSION;
+        data[FLEX_USAGE_TRIP_CAPABILITY] = FLEX_TRIP_TIMING_VERSION;
+        data[FLEX_USAGE_LEARN_WINDOW] = FLEX_LEARN_WINDOW_VERSION;
+        data[17] = (uint8_t)audio_profile_trip;
+        if (data[17])
+            audio_trip_write_word(data + FLEX_USAGE_TRIP_GENERATION, audio_trip_generation);
         uint32_t load, nam, total, verify;
         /* Codec ISR owns all three counters. Retry on preemption so a
          * single overlap cannot move between categories in the reply. */
@@ -467,13 +520,35 @@ void flex_dsp_load_pending(void)
         unsigned k=FlexLearnKnob(s->category,s->model);
         /* Keep completion visible through a failed/lost falling-edge ACK.
          * Only the next rising edge consumes the old completion. */
-        if(k<FLEX_WIRE_KNOBS && !s->knobs[k] && live_knobs[k]) learn_status &= ~(1u<<live_slot);
+        if(k<FLEX_WIRE_KNOBS && !s->knobs[k] && live_knobs[k]) {
+            learn_status &= ~(1u<<live_slot);
+#ifdef FLEX_DENOISE_WORKER
+            denoise_worker_arm(live_slot);
+#endif
+#ifdef AMPERO_AUDIO_PROFILE
+            if (s->on && s->category == 6 && s->model == 43)
+                audio_learn_begin(live_slot);
+#endif
+        }
         memcpy(s->knobs,live_knobs,sizeof live_knobs);
         pending=0;
         report(pending_token,FLEX_WIRE_OK);
         return;
     }
     if (pending == 3) {
+#ifdef AMPERO_AUDIO_PROFILE
+        for (unsigned i = 0; i < FLEX_WIRE_SLOTS; ++i) {
+            if (candidate.slots[i].category != 6 || candidate.slots[i].model != 43)
+                continue;
+            const unsigned key = FlexLearnKnob(6, 43);
+            if (!current.slots[i].knobs[key] && candidate.slots[i].knobs[key]) {
+                if(candidate.slots[i].on) audio_learn_begin(i);
+#ifdef FLEX_DENOISE_WORKER
+                denoise_worker_arm(i);
+#endif
+            }
+        }
+#endif
         current=candidate;
         current_token=pending_token;
         learn_status=(uint32_t)current_token<<16;
@@ -481,6 +556,13 @@ void flex_dsp_load_pending(void)
         report(pending_token,FLEX_WIRE_OK);
         return;
     }
+#ifdef AMPERO_AUDIO_PROFILE
+    audio_learn_stop();
+#endif
+#ifdef FLEX_DENOISE_WORKER
+    denoise_worker_want=denoise_worker_supported=denoise_worker_relearn=0;
+    denoise_worker_cursor=0;
+#endif
     if (pending == 1) {
         arena_usage = 0;
         memset(process, 0, sizeof process);
@@ -540,6 +622,14 @@ void flex_dsp_load_pending(void)
                 dest[i].bytes = (uint8_t *)(uintptr_t)dest[i].address;
                 dest[i].capacity = placement[slot].used[i];
             }
+#ifdef AMPERO_DENOISE_ITCM
+            uint8_t *const fast_code = denoise_fast_code(slot);
+            if (fast_code) {
+                dest[FLEX_CODE].address = (uint32_t)(uintptr_t)fast_code;
+                dest[FLEX_CODE].bytes = fast_code;
+                dest[FLEX_CODE].capacity = sizeof denoise_code;
+            }
+#endif
             if (!flex_overlay_load(models[slot], dest)) {
                 active = 0;
                 learn_status = 0;
@@ -547,6 +637,9 @@ void flex_dsp_load_pending(void)
                 report(pending_token, FLEX_WIRE_IO);
                 return;
             }
+#ifdef AMPERO_DENOISE_ITCM
+            if (!fast_code)
+#endif
             SCB_CleanDCache_by_Addr((uint32_t *)dest[FLEX_CODE].bytes, dest[FLEX_CODE].capacity);
         }
         SCB_InvalidateICache();
@@ -558,6 +651,11 @@ void flex_dsp_load_pending(void)
                 continue;
 #endif
             const ALGOR_LIST_t *entries = (const void *)(uintptr_t)placement[slot].address[FLEX_CODE];
+#ifdef AMPERO_DENOISE_ITCM
+            const uint8_t *const fast_code = denoise_fast_code(slot);
+            if (fast_code)
+                entries = (const void *)fast_code;
+#endif
             process[slot] = entries->AlgorFun;
             entries->AlgorFunInit(current.slots[slot].knobs, &_param.tap_tempo);
             /* Offset 16 is the optional, loader-validated Thumb callback. */
@@ -567,6 +665,14 @@ void flex_dsp_load_pending(void)
                 profiles[slot]=(NrProfileHook)(uintptr_t)hook_word;
                 profile_kinds[slot]=profiles[slot](NULL,0);
                 NrProfileRestore(slot,profile_kinds[slot],profiles[slot]);
+#ifdef FLEX_DENOISE_WORKER
+                /* The particular loaded hook opts in. Older overlays return
+                 * their kind, which is deliberately not a capability token. */
+                if(current.slots[slot].category==6 && current.slots[slot].model==43 &&
+                   audio_profile.enabled &&
+                   profiles[slot](NULL,NR_DEN_BG_ENABLE)==NR_DEN_BG_SUPPORTED)
+                    denoise_worker_supported |= 1u<<slot;
+#endif
             }
         }
         current_token=pending_token;
@@ -587,15 +693,11 @@ void flex_dsp_apply_live_controls(void)
     if (pending == 3 || pending == 4) flex_dsp_load_pending();
 }
 
-int flex_dsp_process(float *samples, uint16_t count)
+static __attribute__((noinline)) int process_chain(float *samples, uint16_t count, const float *input)
 {
-    if (!active)
-        return 0;
-    if (count != AUDIO_FRAME_LEN)
-        return 1;
-    float input[AUDIO_HALF_FRAME_LEN];
-    for (unsigned i = 0; i < count / 2u; ++i)
-        input[i] = samples[2u * i];
+#ifdef AMPERO_AUDIO_PROFILE
+    const uint32_t parent_stage = audio_profile_stage;
+#endif
     for (unsigned i = 0; i < FLEX_WIRE_SLOTS; ++i) {
         FlexWireSlot *slot = &current.slots[i];
 #ifdef AMPERO_FLEX_NAM
@@ -603,12 +705,15 @@ int flex_dsp_process(float *samples, uint16_t count)
 #ifdef AMPERO_AUDIO_PROFILE
             audio_profile_stage = AUDIO_STAGE_NAM;
             const uint32_t nam_start = DWT->CYCCNT;
+            audio_trip_mark(nam_start, FLEX_TIME_NAM);
 #endif
             nam_a2_device_stereo(nam_slots[i], samples, count / 2u);
 #ifdef AMPERO_AUDIO_PROFILE
-            audio_profile_stage = AUDIO_STAGE_OTHER;
+            audio_profile_stage = parent_stage;
+            const uint32_t nam_end = DWT->CYCCNT;
+            audio_trip_mark(nam_end, FLEX_TIME_OTHER);
             if (audio_profile.enabled) {
-                audio_profile_max(&audio_profile.max_nam_cycles, DWT->CYCCNT - nam_start);
+                audio_profile_max(&audio_profile.max_nam_cycles, nam_end - nam_start);
                 audio_profile_count(&audio_profile.nam_blocks);
             }
 #endif
@@ -626,15 +731,111 @@ int flex_dsp_process(float *samples, uint16_t count)
         if (!process[i])
             continue;
         /* The two fixed stock NR models use the dry signal as a sidechain. */
-        if (slot->category == ALG_NR && slot->model < STOCK_NR_SIDECHAIN_MODELS && slot->on)
+        if (input && slot->category == ALG_NR && slot->model < STOCK_NR_SIDECHAIN_MODELS && slot->on)
             for (unsigned n = 0; n < count / 2u; ++n)
                 samples[2u * n + 1u] = input[n];
+#if defined(AMPERO_AUDIO_PROFILE) && defined(AMPERO_CHLORINE_PREVIEW)
+        const unsigned denoise = slot->category == 6 && slot->model == 43;
+        if (denoise) {
+            audio_profile_stage = AUDIO_STAGE_DENOISE;
+            AUDIO_TRIP_MARK(FLEX_TIME_DEN);
+        }
+#endif
         process[i](samples, count, slot->knobs, &bypass[i], &slot->on,
                    &_param.tap_tempo, extension[i]);
-        if (profiles[i] && NrProfileCapture(i,profile_kinds[i],profiles[i])) {
-            unsigned k=FlexLearnKnob(slot->category,slot->model);
-            if(k<FLEX_WIRE_KNOBS && slot->knobs[k]) learn_status |= 1u<<i;
+#if defined(AMPERO_AUDIO_PROFILE) && defined(AMPERO_CHLORINE_PREVIEW)
+        if (denoise) {
+            AUDIO_TRIP_MARK(FLEX_TIME_OTHER);
+            audio_profile_stage = parent_stage;
+        }
+#endif
+        if (profiles[i]) {
+#ifdef AMPERO_AUDIO_PROFILE
+            audio_profile_stage = AUDIO_STAGE_CAPTURE;
+#endif
+            if (NrProfileCapture(i,profile_kinds[i],profiles[i])) {
+                unsigned k=FlexLearnKnob(slot->category,slot->model);
+                if(k<FLEX_WIRE_KNOBS && slot->knobs[k]) learn_status |= 1u<<i;
+#ifdef AMPERO_AUDIO_PROFILE
+                if (slot->category == 6 && slot->model == 43)
+                    audio_learn_done(i);
+#endif
+            }
+#ifdef AMPERO_AUDIO_PROFILE
+            audio_profile_stage = parent_stage;
+#endif
         }
     }
     return 1;
+}
+
+/* Only stock NR models use the pre-chain left channel as their dry sidechain.
+ * Keep its copy and stack frame away from normal Free Chain processing. */
+static __attribute__((noinline)) int process_with_dry_nr(float *samples, uint16_t count)
+{
+    float dry[AUDIO_HALF_FRAME_LEN];
+    for (unsigned i=0;i<count/2u;++i) dry[i] = samples[2u*i];
+    return process_chain(samples,count,dry);
+}
+
+#ifdef FLEX_DENOISE_WORKER
+extern volatile int audio_ready_flag;
+#ifndef AMPERO_DEN_BG_GUARD
+#define AMPERO_DEN_BG_GUARD 50000u
+#endif
+#ifndef AMPERO_DEN_BG_STEP_BUDGET
+#define AMPERO_DEN_BG_STEP_BUDGET 18000u
+#endif
+enum { NR_WORKER_MAX_CALLS=16, NR_WORKER_TRIAL_LIMIT=4090 };
+void flex_dsp_learn_worker(uint32_t codec_cycle, uint32_t period_cycles)
+{
+    if(!denoise_worker_want || !active || !period_cycles)
+        return;
+    /* Expiry housekeeping is O(number of active Learns), never waits for
+     * headroom, and does not publish a profile or change the audio guard. */
+    for(unsigned slots=denoise_worker_want;slots;slots&=slots-1u) {
+        const unsigned i=__builtin_ctz(slots);
+        if(++denoise_worker_age[i]>=NR_WORKER_TRIAL_LIMIT || _param.audio_process_time==1500) {
+            profiles[i](NULL,NR_DEN_BG_CANCEL);
+            denoise_worker_want&=~(1u<<i);
+            /* ACK resets the UI knob to zero. About's Stop/Trip and lack of
+             * Done distinguish a retry from successful on-flash completion. */
+            if(current.slots[i].knobs[FlexLearnKnob(6,43)]) learn_status|=1u<<i;
+            audio_learn_stop_slot(i);
+        }
+    }
+    uint16_t waiting=0;
+    for(unsigned n=0;n<NR_WORKER_MAX_CALLS;++n) {
+        const uint32_t ago=DWT->CYCCNT-codec_cycle;
+        if(ago>=period_cycles || audio_ready_flag)
+            return;
+        const unsigned ready=denoise_worker_want & ~waiting;
+        if(!ready)return;
+        unsigned i=__builtin_ctz(ready);
+        if(ready & (UINT16_MAX<<denoise_worker_cursor))
+            i=__builtin_ctz(ready & (UINT16_MAX<<denoise_worker_cursor));
+        denoise_worker_cursor=(uint8_t)((i+1u)%FLEX_WIRE_SLOTS);
+        const unsigned guard = (denoise_worker_relearn&(1u<<i))?32000u:AMPERO_DEN_BG_GUARD;
+        if(period_cycles-ago < guard+AMPERO_DEN_BG_STEP_BUDGET) {
+            waiting|=1u<<i;
+            continue;
+        }
+        if(audio_ready_flag)return;
+        const unsigned result=profiles[i](NULL,NR_DEN_BG_STEP);
+        if(result==NR_DEN_BG_WAIT) waiting |= 1u<<i;
+        else if(result==NR_DEN_BG_FINISHED) denoise_worker_want &= ~(1u<<i);
+    }
+}
+#endif
+
+int flex_dsp_process(float *samples, uint16_t count)
+{
+    if (!active) return 0;
+    if (count != AUDIO_FRAME_LEN) return 1;
+    for (unsigned i=0;i<FLEX_WIRE_SLOTS;++i) {
+        const FlexWireSlot *slot = &current.slots[i];
+        if (slot->category==ALG_NR && slot->model<STOCK_NR_SIDECHAIN_MODELS && slot->on)
+            return process_with_dry_nr(samples,count);
+    }
+    return process_chain(samples,count,NULL);
 }

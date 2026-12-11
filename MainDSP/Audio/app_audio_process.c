@@ -7,6 +7,7 @@
 
 #include "audio_pendsv.h"
 #include "audio_profile.h"
+#include "flexible_runtime.h"
 #include "spi_audio_master.h"
 
 __IO int audio_ready_flag = 0;
@@ -365,27 +366,24 @@ void volume_control(int32_t *data, int32_t *old_vol, int32_t vol)
 }
 
 void volume_control_float(int32_t *data, float *old_vol, float vol)
-{   
-    for(int i = 0 ; i < AUDIO_FRAME_LEN ; i++)  
-    {     
-        if(*old_vol > vol)
-        {
-            (*old_vol) -= 0.0001f;
-            if((*old_vol)<vol)
-            {
-                (*old_vol) = vol;
-            }
-        }
-        else if(*old_vol < vol)
-        {
-            (*old_vol) += 0.0001f;
-            if((*old_vol) > vol)
-            {
-                (*old_vol) = vol;
-            }
-        }  
-        data[i] = (data[i] * (*old_vol)); 
+{
+    float level = *old_vol;
+    if (level == vol) {
+        /* Use level, not vol, so even an equal signed zero is retained. */
+        for (int i=0;i<AUDIO_FRAME_LEN;++i) data[i] = data[i] * level;
+        return;
     }
+    for (int i=0;i<AUDIO_FRAME_LEN;++i) {
+        if (level > vol) {
+            level -= 0.0001f;
+            if (level < vol) level = vol;
+        } else if (level < vol) {
+            level += 0.0001f;
+            if (level > vol) level = vol;
+        }
+        data[i] = data[i] * level;
+    }
+    *old_vol = level;
 }
 
 void gain_control(int32_t *data, float *old_gain, float gain)
@@ -415,29 +413,16 @@ void gain_control(int32_t *data, float *old_gain, float gain)
 }
 
 static void usb_audio_output(void)
-{           
-    for(int i = 0 ; i < AUDIO_FRAME_LEN ; i+=2)
-    {  
-        usb_dry_audio_buff[i+1] = usb_dry_audio_buff[i];
-
-        if(_param.usb_audio_rec_select[1] == 0)
-        {
-            audio_send_buff3[i] = (usb_dry_audio_buff[i] << 8) & 0xffffff00;
-        }
-        else
-        {
-            audio_send_buff3[i] = (usb_wet_audio_buff[i] << 8) & 0xffffff00;
-        }
-
-        if(_param.usb_audio_rec_select[0] == 0)
-        {
-            audio_send_buff3[i+1] = (usb_dry_audio_buff[i+1] << 8) & 0xffffff00;
-        }
-        else
-        {
-            audio_send_buff3[i+1] = (usb_wet_audio_buff[i+1] << 8) & 0xffffff00;
-        }
-    } 
+{
+    const unsigned dry_l = _param.usb_audio_rec_select[1] == 0;
+    const unsigned dry_r = _param.usb_audio_rec_select[0] == 0;
+    const int32_t *left = dry_l ? usb_dry_audio_buff : usb_wet_audio_buff;
+    const int32_t *right = dry_r ? usb_dry_audio_buff : usb_wet_audio_buff + 1;
+    for (int i=0;i<AUDIO_FRAME_LEN;i+=2) {
+        usb_dry_audio_buff[i+1]=usb_dry_audio_buff[i];
+        audio_send_buff3[i]=(int32_t)((uint32_t)left[i]<<8);
+        audio_send_buff3[i+1]=(int32_t)((uint32_t)right[i]<<8);
+    }
 }
 
 static void codec_audio_output(int32_t *data)
@@ -523,6 +508,9 @@ void I2S1_receive_ISR(int i2s_rec_cont)
     {
 #ifdef AMPERO_AUDIO_PROFILE
         audio_profile_ready_cycle = irq_cycle;
+#ifdef AMPERO_FLEX_CHAIN
+        audio_trip_count = 0;
+#endif
 #endif
         audio_ready_flag = 1;
 
@@ -540,22 +528,55 @@ void I2S1_receive_ISR(int i2s_rec_cont)
 #endif
         if(!_param.input_gradual_step && !_param.output_gradual_step)
         {
+#if defined(AMPERO_AUDIO_PROFILE) && defined(AMPERO_FLEX_CHAIN)
+            if (audio_learn_active && !audio_learn_trip_at_irq)
+                audio_profile_count(&audio_learn_busy);
+#endif
             if(++overload_cnt >= 5)
             {
                 overload_cnt = 5;
+#ifdef AMPERO_AUDIO_PROFILE
+                const unsigned latch = audio_profile.enabled && _param.audio_process_time != 1500;
+#endif
                 _param.audio_process_time = 1500;
+#ifdef AMPERO_AUDIO_PROFILE
+                if (latch) {
+#ifdef AMPERO_FLEX_CHAIN
+                    audio_trip_capture(irq_cycle);
+                    if (audio_learn_active)
+                        audio_learn_trip_at_irq = 1;
+#endif
+                    audio_profile_trip = audio_profile_stage + 1u;
+                }
+#endif
             }
         }
     }
 }
 
-float detector[3] = {0};
+/* Publish raw envelope levels as one coherent frame.  The DSP callback is
+ * the only writer; conversion is done only on a meter/status request. */
+static float detector[3];
 int32_t tmp_val1 = 0;
-float tmp_val_f = 0.f;
-float param11 = 1.03f;
-float param22 = 0.326f;
-float param33 = 0.18f;
-float param44 = 0.0027401f;
+static volatile float meter_frames[2][3];
+static uint32_t meter_generation;
+
+void audio_meter_read(uint8_t out[3])
+{
+    float level[3];
+    uint32_t generation;
+    do {
+        generation = __atomic_load_n(&meter_generation,__ATOMIC_ACQUIRE);
+        for(unsigned i=0;i<3;++i) level[i] = meter_frames[generation&1u][i];
+        /* Complete the slot reads before checking for a newer publication. */
+        __atomic_thread_fence(__ATOMIC_ACQ_REL);
+    } while (generation != __atomic_load_n(&meter_generation,__ATOMIC_RELAXED));
+    for(unsigned i=0;i<3;++i) {
+        float mapped = level[i] >= 0.0027401f
+            ? powf((level[i]-0.0027401f)*0.326f,0.18f)*(1.03f*100.0f) : 0.0f;
+        out[i] = mapped >= 100.0f ? 100u : (uint8_t)mapped;
+    }
+}
 
 void audio_process(void)
 {    
@@ -625,7 +646,10 @@ void audio_process(void)
             }
             else
             {      
-                algorithm_process(dry_audio_buff);  
+                algorithm_process(dry_audio_buff);
+#ifdef AMPERO_AUDIO_PROFILE
+                AUDIO_TRIP_MARK(FLEX_TIME_OUT);
+#endif
 
                 memcpy_words((void *)looper_audio_buff, (void *)wet_audio_buff, AUDIO_FRAME_LEN);                
 
@@ -683,6 +707,9 @@ void audio_process(void)
             break;
     }    
 
+#ifdef AMPERO_AUDIO_PROFILE
+    AUDIO_TRIP_MARK(FLEX_TIME_OUT);
+#endif
     output_gradual_process();
 
     usb_audio_output();
@@ -693,26 +720,9 @@ void audio_process(void)
     GainDetectorProcess(gain_detector[1], &detector[1], 64);
     GainDetectorProcess(gain_detector[2], &detector[2], 64);
 
-    if(detector[0] >= param44)
-        tmp_val_f = powf(((detector[0] - param44) * param22), param33);
-    else
-        tmp_val_f = 0;
-    _param.gainDetector[0] = tmp_val_f * (param11 * 100.0f);
-    if(_param.gainDetector[0] > 100) _param.gainDetector[0] = 100;
-
-    if(detector[1] >= param44)
-        tmp_val_f = powf(((detector[1] - param44) * param22), param33);
-    else
-        tmp_val_f = 0;
-    _param.gainDetector[1] = tmp_val_f * (param11 * 100.0f);
-    if(_param.gainDetector[1] > 100) _param.gainDetector[1] = 100;
-
-    if(detector[2] >= param44)
-        tmp_val_f = powf(((detector[2] - param44) * param22), param33);
-    else
-        tmp_val_f = 0;
-    _param.gainDetector[2] = tmp_val_f * (param11 * 100.0f);
-    if(_param.gainDetector[2] > 100) _param.gainDetector[2] = 100;
+    const uint32_t next = __atomic_load_n(&meter_generation,__ATOMIC_RELAXED)+1u;
+    for(unsigned i=0;i<3;++i) meter_frames[next&1u][i] = detector[i];
+    __atomic_store_n(&meter_generation,next,__ATOMIC_RELEASE);
 }
 
 #ifdef AMPERO_FLEX_CHAIN
@@ -738,6 +748,12 @@ void audio_process_task(void)
 #if defined(AMPERO_FLEX_CHAIN) || defined(AMPERO_AUDIO_PROFILE)
     const uint32_t start_cycle = DWT->CYCCNT;
 #endif
+#ifdef AMPERO_AUDIO_PROFILE
+    audio_profile_stage = AUDIO_STAGE_PRE;
+#ifdef AMPERO_FLEX_CHAIN
+    audio_trip_mark(start_cycle, FLEX_TIME_OTHER);
+#endif
+#endif
     audio_process();
 
 #if defined(AMPERO_FLEX_CHAIN) || defined(AMPERO_AUDIO_PROFILE)
@@ -745,11 +761,16 @@ void audio_process_task(void)
 #endif
     audio_ready_flag = 0;
 #ifdef AMPERO_AUDIO_PROFILE
+    audio_profile_stage = AUDIO_STAGE_OTHER;
     if (audio_profile.enabled) {
         const uint32_t work = end_cycle - start_cycle;
         const uint32_t response = end_cycle - ready_cycle;
         audio_profile.last_audio_cycles = work;
         audio_profile.last_response_cycles = response;
+#ifdef AMPERO_FLEX_CHAIN
+        if (audio_learn_active)
+            audio_learn_update(response);
+#endif
         audio_profile_max(&audio_profile.max_audio_cycles, work);
         audio_profile_max(&audio_profile.max_response_cycles, response);
         audio_profile_count(&audio_profile.blocks);
@@ -762,5 +783,11 @@ void audio_process_task(void)
     flex_last_audio_cycles = end_cycle - start_cycle;
 #else
     tmp_process_time = GetTimeCun_u64() - process_start_us;
+#endif
+#ifdef FLEX_DENOISE_WORKER
+    /* New codec work can now pend. No learn slice may start once audio_ready
+     * is set or it is too late relative to this codec callback's timestamp. */
+    if (audio_profile.enabled)
+        flex_dsp_learn_worker(ready_cycle, audio_profile.period_cycles);
 #endif
 }

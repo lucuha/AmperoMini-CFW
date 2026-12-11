@@ -14,9 +14,15 @@
 #define  MEM32(addr)        *(volatile unsigned long *)(addr)
 #define  MEM8(addr)         *(volatile unsigned char *)(addr)
 
+#if defined(AMPERO_AUDIO_PROFILE) || defined(AMPERO_NR_BACKGROUND)
+volatile uint32_t audio_profile_ready_cycle;
+#endif
+#ifdef AMPERO_NR_BACKGROUND
+uint32_t audio_learn_period_cycles;
+#endif
+
 #ifdef AMPERO_AUDIO_PROFILE
 volatile AudioProfileSnapshot audio_profile;
-volatile uint32_t audio_profile_ready_cycle;
 volatile uint32_t audio_profile_overlapping_irqs;
 volatile uint32_t audio_profile_stage, audio_profile_load_overlaps, audio_profile_nam_overlaps;
 volatile uint32_t audio_profile_trip;
@@ -359,6 +365,11 @@ void Init_PendSV(void)
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
     if (!(DWT->CTRL & DWT_CTRL_NOCYCCNT_Msk))
         DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+#endif
+#ifdef AMPERO_NR_BACKGROUND
+    /* Keep the old zero/unavailable clock fallback and identical budget. */
+    audio_learn_period_cycles = (DWT->CTRL & DWT_CTRL_CYCCNTENA_Msk)
+        ? (uint32_t)((uint64_t)SystemCoreClock * AUDIO_HALF_FRAME_LEN / 44100u) : 0u;
 #endif
 #ifdef AMPERO_AUDIO_PROFILE
     audio_profile.version = 1;

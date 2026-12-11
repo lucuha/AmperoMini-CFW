@@ -113,35 +113,38 @@ void MIDI_write_data(uint32_t addr, __IO uint8_t *rec_data, __IO uint8_t *send_d
         case FLEX_WIRE_USAGE:
             flex_dsp_usage(send_data + count);
             break;
-        case FLEX_WIRE_TRIP:
 #ifdef AMPERO_AUDIO_PROFILE
+        case FLEX_WIRE_TRIP:
             _Static_assert(FLEX_TRIP_TIMING_PAYLOAD <= MIDI_BUFF_MAX - MIDI_HEAD_SIZE - MIDI_TAIL_SIZE,
                            "Trip reply does not fit in SPI payload");
             audio_trip_reply(send_data + count);
-#endif
             break;
         case FLEX_WIRE_LEARN_WINDOW:
-#ifdef AMPERO_AUDIO_PROFILE
             _Static_assert(FLEX_LEARN_WINDOW_PAYLOAD <= MIDI_BUFF_MAX - MIDI_HEAD_SIZE - MIDI_TAIL_SIZE,
                            "Learn window reply does not fit in SPI payload");
             audio_learn_reply(send_data + count);
-#endif
             break;
         case FLEX_WIRE_LEARN_PEAK:
-#ifdef AMPERO_AUDIO_PROFILE
             _Static_assert(FLEX_LEARN_PEAK_PAYLOAD <= MIDI_BUFF_MAX - MIDI_HEAD_SIZE - MIDI_TAIL_SIZE &&
                            FLEX_LEARN_PEAK_CAP < MIDI_BUFF_MAX - MIDI_HEAD_SIZE - MIDI_TAIL_SIZE,
                            "Learn peak or capability does not fit in SPI payload");
             audio_learn_peak_reply(send_data + count);
-#endif
             break;
         case FLEX_WIRE_LEARN_CAPTURE:
-#ifdef AMPERO_AUDIO_PROFILE
             _Static_assert(FLEX_LEARN_CAPTURE_PAYLOAD <= MIDI_BUFF_MAX - MIDI_HEAD_SIZE - MIDI_TAIL_SIZE &&
                            FLEX_LEARN_CAPTURE_CAP < MIDI_BUFF_MAX - MIDI_HEAD_SIZE - MIDI_TAIL_SIZE,
                            "Learn Capture or capability does not fit in SPI payload");
             audio_learn_capture_reply(send_data + count);
+            break;
+#else
+        /* Old clients get an explicit unavailable version, never stale data. */
+        case FLEX_WIRE_TRIP:
+        case FLEX_WIRE_LEARN_WINDOW:
+        case FLEX_WIRE_LEARN_PEAK:
+        case FLEX_WIRE_LEARN_CAPTURE:
 #endif
+        case FLEX_WIRE_LEARN_DETAIL:
+            send_data[count] = 0;
             break;
         case FLEX_WIRE_LEARN_STATUS:
             flex_dsp_learn_status(send_data + count);
@@ -748,7 +751,7 @@ void MIDI_parse(void)
 	}
 
 #ifdef AMPERO_FLEX_CHAIN
-    if (addr != FLEX_WIRE_STATUS && addr != FLEX_WIRE_USAGE && addr != FLEX_WIRE_TRIP && addr != FLEX_WIRE_LEARN_WINDOW && addr != FLEX_WIRE_LEARN_PEAK && addr != FLEX_WIRE_LEARN_STATUS && addr != FLEX_WIRE_CACHE_QUERY && ack)
+    if (addr != FLEX_WIRE_STATUS && addr != FLEX_WIRE_USAGE && addr != FLEX_WIRE_TRIP && addr != FLEX_WIRE_LEARN_WINDOW && addr != FLEX_WIRE_LEARN_PEAK && addr != FLEX_WIRE_LEARN_CAPTURE && addr != FLEX_WIRE_LEARN_DETAIL && addr != FLEX_WIRE_LEARN_STATUS && addr != FLEX_WIRE_CACHE_QUERY && ack)
 #endif
         MIDI_write_msg(addr, &MIDI_rec.buff[MIDI_HEAD_SIZE], size); 
     return;

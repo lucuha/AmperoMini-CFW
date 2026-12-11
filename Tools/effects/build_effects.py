@@ -10,6 +10,7 @@ usage:
   python Tools/effects/build_effects.py extract-stock  re-create Effects/stock from ADSP_Algor.c
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import re
@@ -455,7 +456,9 @@ def build(args):
     optimized = 0
     blobs = {}
     with tempfile.TemporaryDirectory() as tmp:
-        built = {}
+        assignments = []
+        builds = {}
+        work = Path(tmp)
         for group, slots in plan.items():
             for slot, (kind, ref) in enumerate(slots):
                 if kind == "stock":
@@ -468,10 +471,25 @@ def build(args):
                 meta = metas[ref]
                 if group not in meta["groups"]:
                     raise BuildError(f"custom:{ref} does not list {group} in its groups")
-                if (ref, group) not in built:
-                    built[ref, group] = compile_custom(meta, group, regions[group], Path(tmp))
-                    print(f"  built custom:{ref} for {group}: {len(built[ref, group])} bytes")
-                blobs[group, slot] = built[ref, group]
+                builds[ref, group] = meta
+                assignments.append((group, slot, ref))
+
+        def compile_one(key):
+            ref, group = key
+            return compile_custom(builds[key], group, regions[group], work)
+
+        keys = list(builds)
+        workers = min(len(keys), getattr(args, "jobs", 1))
+        if workers > 1:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                built = dict(zip(keys, pool.map(compile_one, keys)))
+        else:
+            built = {key: compile_one(key) for key in keys}
+        # Worker output and package order follow the plan, not completion order.
+        for (ref, group), blob in built.items():
+            print(f"  built custom:{ref} for {group}: {len(blob)} bytes")
+        for group, slot, ref in assignments:
+            blobs[group, slot] = built[ref, group]
 
     stale = []
     algor_out, slots_out, mcu_out = ALGOR_C, SLOTS_H, MCU_TABLE
@@ -522,7 +540,10 @@ def main():
     parser.add_argument("--prefer-c", action="store_true",
                         help="use C rewrites for all replaceable unconfigured slots")
     parser.add_argument("--output-dir", type=Path, help="write isolated generated includes to this directory")
+    parser.add_argument("-j", "--jobs", type=int, default=1, help="parallel effect compilation jobs")
     args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     if args.prefer_c and args.command == "build" and args.output_dir is None:
         parser.error("--prefer-c requires --output-dir when building")
     if args.output_dir is not None and args.command != "build":

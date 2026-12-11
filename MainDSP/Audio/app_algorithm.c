@@ -42,7 +42,6 @@ static const uint32_t algor_load_addr[9] = { ALGOR_FUNC_LOADADDR1,
                                              ALGOR_FUNC_LOADADDR9};
 
 float float_audio_buff[AUDIO_FRAME_LEN];
-float float_audio_buff_usb[AUDIO_FRAME_LEN];
 
 static float NR_audio_buff[AUDIO_FRAME_LEN];
 static float CAB_audio_buff[AUDIO_HALF_FRAME_LEN];

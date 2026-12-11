@@ -10,8 +10,8 @@
 
 void preProcessInit(void);
 void postProcessInit(void);
-void preProcess(float *data, uint16_t frameSize, float input_gain);
-void preProcessUsb(float *data, uint16_t frameSize, float input_gain);
+/* If drum is NULL, process USB dry only; leave input and meters untouched. */
+void preProcessPcm(int32_t *input, int32_t *usbDry, const int32_t *drum);
 void postProcess(float *data, uint16_t frameSize);
 
 #endif

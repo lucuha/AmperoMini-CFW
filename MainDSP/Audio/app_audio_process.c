@@ -615,18 +615,7 @@ void audio_process(void)
             break;
 
         case WORK_STATE_ALG_RUNING:
-            int_to_float(float_audio_buff, dry_audio_buff, AUDIO_FRAME_LEN);
-            int_to_float(float_audio_buff_usb, drum_audio_buff, AUDIO_FRAME_LEN);
-            preProcess(float_audio_buff, AUDIO_FRAME_LEN, old_gain);
-            preProcessUsb(float_audio_buff_usb, AUDIO_FRAME_LEN, old_gain);
-            for(int i = 0 ; i < AUDIO_FRAME_LEN ; i+=2)
-            {
-                gain_detector[0][i/2] = float_audio_buff[i];
-                gain_detector[1][i/2] = float_audio_buff_usb[i];
-                gain_detector[2][i/2] = float_audio_buff_usb[i];
-            }
-            flaot_to_int(dry_audio_buff, float_audio_buff, AUDIO_FRAME_LEN);
-            memcpy_words((void *)usb_dry_audio_buff, (void *)dry_audio_buff, AUDIO_FRAME_LEN);
+            preProcessPcm(dry_audio_buff, usb_dry_audio_buff, drum_audio_buff);
 
             if(_param.looper_pre_post == LOOPER_PRE)
             {
@@ -667,9 +656,7 @@ void audio_process(void)
             break;
 
         case WORK_STATE_BYPASS:
-            int_to_float(float_audio_buff, dry_audio_buff, AUDIO_FRAME_LEN);
-            preProcess(float_audio_buff, AUDIO_FRAME_LEN, old_gain);
-            flaot_to_int(usb_dry_audio_buff, float_audio_buff, AUDIO_FRAME_LEN);
+            preProcessPcm(dry_audio_buff, usb_dry_audio_buff, NULL);
             algorithm_process(dry_audio_buff);    
 
             for(int i = 0 ; i < AUDIO_FRAME_LEN ; i+=2)

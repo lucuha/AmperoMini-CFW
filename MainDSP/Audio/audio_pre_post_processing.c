@@ -16,10 +16,10 @@ static float numInEmphasis[2] = {-0.1670, 0.0069};
 static float denInEmphasis[1] = {-0.7153};
 static float numOutEmphasis[2] = {3.4045, -2.4378};
 static float denOutEmphasis[1] = {-0.0284};
-static float xInL[3], yInL[3];
-static float xInR[3], yInR[3];
-static float xInL1[3], yInL1[3];
-static float xInR1[3], yInR1[3];
+typedef struct {
+  float x, y;
+} InputHistory;
+static InputHistory guitarHistory, drumHistory;
 static float xOutDeL[3], yOutDeL[3];
 static float xOutDeR[3], yOutDeR[3];
 
@@ -100,43 +100,44 @@ static float outputLimitR(float xcurr, float xprev) {
 void preProcessInit() {
   envelopValue = 0;
 
-  memset(xInL, 0, sizeof(float) * 3);
-  memset(yInL, 0, sizeof(float) * 3);
-  memset(xInR, 0, sizeof(float) * 3);
-  memset(yInR, 0, sizeof(float) * 3);
-  memset(xInL1, 0, sizeof(float) * 3);
-  memset(yInL1, 0, sizeof(float) * 3);
-  memset(xInR1, 0, sizeof(float) * 3);
-  memset(yInR1, 0, sizeof(float) * 3);
+  guitarHistory = (InputHistory){0};
+  drumHistory = (InputHistory){0};
   memset(xEnvelope, 0, sizeof(float) * 3);
   memset(yEnvelope, 0, sizeof(float) * 3);
 }
 
-void preProcessUsb(float *data, uint16_t frameSize, float input_gain) {
-  for (int i = 0; i < frameSize; i += 2) {
-    xInL1[0] = data[i];
-    firstOrderFilter(numInEmphasis, denInEmphasis, xInL1, yInL1);
-    data[i] = -yInL1[0] * 1.85f;
-
-    xInR1[0] = data[i + 1];
-    firstOrderFilter(numInEmphasis, denInEmphasis, xInR1, yInR1);
-    data[i + 1] = -yInR1[0] * 1.85f;
-  }
+static inline float inputEmphasis(int32_t pcm, InputHistory *h) {
+  const float x = (float)pcm * RCPUNIT;
+  const float y = x * numInEmphasis[0] + h->x * numInEmphasis[1] - h->y * denInEmphasis[0];
+  h->x = x;
+  h->y = y;
+  return -y;
 }
 
-void preProcess(float *data, uint16_t frameSize, float input_gain) {
-  for (int i = 0; i < frameSize; i += 2) {
-    xInL[0] = data[i];
-    firstOrderFilter(numInEmphasis, denInEmphasis, xInL, yInL);
-    data[i] = -1 * yInL[0];
-
-#if MP80_GAIN == 1
-    data[i + 1] = data[i];
-#else    
-    data[i] = data[i] * 2;
-    data[i + 1] = data[i];
-#endif    
+/* One stereo block. The guitar input is mono; both output meters have
+ * always used the left drum sample. The audible stereo drum mix in the
+ * codec ISR is separate. Bypass requests only the dry USB copy and must
+ * not advance the drum filter or change the meters. */
+void preProcessPcm(int32_t *input, int32_t *usbDry, const int32_t *drum) {
+  InputHistory guitar = guitarHistory, meter = drumHistory;
+  for (int frame = 0; frame < AUDIO_HALF_FRAME_LEN; ++frame) {
+    const int i = 2 * frame;
+    float sample = inputEmphasis(input[i], &guitar);
+#if MP80_GAIN != 1
+    sample *= 2;
+#endif
+    /* Preserve the original integer quantization before the looper and FX. */
+    const int32_t pcm = (int32_t)(sample * UNIT);
+    usbDry[i] = usbDry[i + 1] = pcm;
+    if (drum) {
+      const float level = inputEmphasis(drum[i], &meter) * 1.85f;
+      gain_detector[0][frame] = sample;
+      gain_detector[1][frame] = gain_detector[2][frame] = level;
+      input[i] = input[i + 1] = pcm;
+    }
   }
+  guitarHistory = guitar;
+  drumHistory = meter;
 }
 
 void postProcessInit() {

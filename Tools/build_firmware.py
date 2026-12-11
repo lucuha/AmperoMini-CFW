@@ -174,7 +174,7 @@ def build(gcc, directory, jobs, prefer_c=True, flex=False, nam_bank=False, chlor
         selection_env = dict(os.environ, **runtime, AMPERO_CHLORINE_PREVIEW="1" if chlorine_preview else "0",
                              AMPERO_TUNED_BUILD="1" if tuned else "0")
         run([sys.executable, ROOT / "Tools/effects/build_effects.py",
-             *(["--prefer-c"] if prefer_c else []), "--output-dir", generated], env=selection_env)
+             *(["--prefer-c"] if prefer_c else []), "--output-dir", generated, "--jobs", jobs], env=selection_env)
         if flex:
             run([sys.executable, ROOT / "Tools/effects/build_flexible_catalog.py",
                  "--jobs", jobs, generated / "flexible_catalog.c"], env=selection_env)

@@ -15,10 +15,14 @@
 enum {
     FC_BACK=GUI_ID_USER+1, FC_SAVE, FC_EXP, FC_STATUS, FC_TITLE,
     FC_CTRL, FC_QUICK=FC_CTRL+3, FC_ROW=FC_QUICK+3, FC_PREV=FC_ROW+12,
-    FC_NEXT, FC_ACTION, FC_HEEL, FC_TOE, FC_CURVE
+    FC_NEXT, FC_HEEL, FC_TOE, FC_CURVE
 };
 enum { FC_MENU, FC_SLOT, FC_CTRL_ACTION, FC_PARAM, FC_RANGE };
+enum { FC_STAY, FC_EXIT, FC_HOME1 };
+static unsigned pending;
 static WM_HWIN ctrl_win;
+static uint32_t visible_buttons, wanted_buttons;
+_Static_assert(FC_CURVE-FC_BACK<32,"CTRL/EXP button mask too small");
 static unsigned page, group, picked, offset, patch;
 static int ready;
 static FlexWireChain fc;
@@ -28,13 +32,27 @@ static const GUI_WIDGET_CREATE_INFO fc_layout[] = {
 
 static WM_HWIN fc_item(int id){return WM_GetDialogItem(ctrl_win,id);}
 static void fc_label(int id,const char *s){BUTTON_SetText(fc_item(id),s);}
+static uint32_t fc_bit(int id){return 1u<<(id-FC_BACK);}
 static void fc_show(int id,int visible)
 {
-    if(visible) WM_ShowWindow(fc_item(id)); else WM_HideWindow(fc_item(id));
+    if(visible) wanted_buttons|=fc_bit(id);
+}
+static void fc_sync_buttons(void)
+{
+    /* Keep shared buttons visible across pages. Only changed visibility
+     * requires a window-manager lookup and invalidation. */
+    uint32_t changed=visible_buttons^wanted_buttons;
+    visible_buttons=wanted_buttons;
+    for(int id=FC_BACK;changed;++id,changed>>=1) {
+        if(!(changed&1u)) continue;
+        if(visible_buttons&fc_bit(id)) WM_ShowWindow(fc_item(id));
+        else WM_HideWindow(fc_item(id));
+    }
 }
 static void fc_button(WM_HWIN h,int id,int x,int y,int w,int height,const char *s)
 {
     WM_HWIN b=BUTTON_CreateEx(x,y,w,height,h,WM_CF_SHOW,0,id);
+    visible_buttons|=fc_bit(id);
     BUTTON_SetText(b,s);
     FlexScreenStyleButton(b);
 }
@@ -45,10 +63,23 @@ static void fc_text(WM_HWIN h,int id,int y,int height)
     TEXT_SetFont(w,GUI_FONT_24_ASCII);
     TEXT_SetTextColor(w,SetUserColor(COLOR_TEXT_LIGHT));
 }
+static void fc_range_label(int id)
+{
+    const char *curves[]={"Linear","Exponential","Logarithmic"};
+    if(id==FC_CURVE) {
+        const unsigned curve=fc.assign.exp_target>>4;
+        fc_label(id,curve<FLEX_EXP_COUNT?curves[curve]:"Linear");
+    } else {
+        char b[16];
+        if(id==FC_HEEL) snprintf(b,sizeof b,"Heel %u%%",fc.assign.heel);
+        else snprintf(b,sizeof b,"Toe %u%%",fc.assign.toe);
+        fc_label(id,b);
+    }
+}
 static void fc_refresh(const char *status)
 {
     char b[80];
-    for(int id=FC_CTRL;id<=FC_CURVE;++id) fc_show(id,0);
+    wanted_buttons=fc_bit(FC_BACK);
     fc_show(FC_EXP,page==FC_MENU && ready);
     fc_show(FC_SAVE,page==FC_MENU && ready && FlexPrimaryCurrentWritable());
     unsigned t=fc.assign.exp_target&15u;
@@ -102,22 +133,20 @@ static void fc_refresh(const char *status)
         }
         fc_show(FC_PREV,offset!=0);fc_show(FC_NEXT,offset+12<n);
     } else if(page==FC_RANGE) {
-        const unsigned curve=fc.assign.exp_target>>4;
-        const char *curves[]={"Linear","Exponential","Logarithmic"};
-        snprintf(b,sizeof b,"Heel %u%%",fc.assign.heel);fc_label(FC_HEEL,b);
-        snprintf(b,sizeof b,"Toe %u%%",fc.assign.toe);fc_label(FC_TOE,b);
-        fc_label(FC_CURVE,curve<FLEX_EXP_COUNT?curves[curve]:"Linear");
+        fc_range_label(FC_HEEL);fc_range_label(FC_TOE);fc_range_label(FC_CURVE);
         for(int i=0;i<4;++i)fc_show(FC_ROW+i,1);
         fc_label(FC_ROW,"Heel -5");fc_label(FC_ROW+1,"Heel +5");
         fc_label(FC_ROW+2,"Toe -5");fc_label(FC_ROW+3,"Toe +5");
         fc_show(FC_HEEL,1);fc_show(FC_TOE,1);fc_show(FC_CURVE,1);
     }
+    fc_sync_buttons();
     TEXT_SetText(fc_item(FC_STATUS),status);
 }
 static void fc_callback(WM_MESSAGE *m)
 {
     if(m->MsgId==WM_INIT_DIALOG) {
         ctrl_win=m->hWin;
+        visible_buttons=0;
         WINDOW_SetBkColor(ctrl_win,SetUserColor(COLOR_BK));
         fc_text(ctrl_win,FC_TITLE,62,42);fc_text(ctrl_win,FC_STATUS,430,48);
         TEXT_SetFont(fc_item(FC_STATUS),GUI_FONT_20_ASCII);
@@ -145,8 +174,9 @@ static void fc_callback(WM_MESSAGE *m)
         WM_DefaultProc(m);return;
     }
     const int id=WM_GetId(m->hWinSrc);
+    if(pending || id<FC_BACK || id>FC_CURVE || !(visible_buttons&fc_bit(id))) return;
     if(id==FC_BACK) {
-        if(page==FC_MENU){StateSele(NORMAL_WORKING_STATE);return;}
+        if(page==FC_MENU){pending=FC_EXIT;return;}
         page=page==FC_CTRL_ACTION || page==FC_PARAM || page==FC_RANGE?FC_SLOT:FC_MENU;
         fc_refresh("Choose a control or go back.");return;
     }
@@ -158,11 +188,10 @@ static void fc_callback(WM_MESSAGE *m)
         return;
     }
     if(page==FC_MENU && id>=FC_QUICK && id<FC_QUICK+3) {
-        FlexScreenRequestHome(id-FC_QUICK,1);
-        StateSele(EDAT_WORK_STATE);return;
+        pending=FC_HOME1+(id-FC_QUICK);return;
     }
     FlexAssignments a=fc.assign;
-    int change=0;
+    int change=0,range_label=0;
     unsigned row=(unsigned)(id-FC_ROW);
     const char *note="Choose a slot or unassign.";
     switch(page) {
@@ -200,10 +229,15 @@ static void fc_callback(WM_MESSAGE *m)
         } else return;
         break;
     case FC_RANGE:
+        range_label=id==FC_CURVE?FC_CURVE:row<2?FC_HEEL:FC_TOE;
         if(id==FC_CURVE)a.exp_target=(((a.exp_target>>4)+1)%FLEX_EXP_COUNT)*16+(a.exp_target&15u);
         else if(row<4){
             uint8_t *v=row<2?&a.heel:&a.toe;
-            int p=*v+(row%2?5:-5);*v=p<0?0:p>100?100:p;
+            int p=*v+(row%2?5:-5);
+            if(p<0) p=0;
+            if(p>100) p=100;
+            if(*v==p) return;
+            *v=p;
         } else return;
         change=1;
         break;
@@ -216,12 +250,16 @@ static void fc_callback(WM_MESSAGE *m)
             note=FlexPrimaryCurrentWritable()?"Applied. Save patch to keep assignments.":"Factory patch: changes are temporary.";
         } else note="Assignment not available.";
     }
-    fc_refresh(note);
+    if(range_label) {
+        fc_range_label(range_label);
+        TEXT_SetText(fc_item(FC_STATUS),note);
+    } else fc_refresh(note);
 }
 
 void CTRL_EXP_SetInit(void)
 {
     page=FC_MENU;
+    pending=FC_STAY;
     patch=GetBankNum();
     ready=FlexPrimaryGetDraft(&fc)==FLEX_WIRE_OK;
     ctrl_win=GUI_CreateDialogBox(fc_layout,GUI_COUNTOF(fc_layout),fc_callback,WM_HBKWIN,0,0);
@@ -232,6 +270,15 @@ void CTRL_EXP_Set1ms(void)
 {
     if(!ctrl_win || patch!=GetBankNum()){StateSele(NORMAL_WORKING_STATE);return;}
     GUI_Exec1();
+    /* StateSele destroys this dialog and can run GUI_Exec recursively.
+     * Finish the release notification first, as on the Home screen. */
+    unsigned action=pending;
+    pending=FC_STAY;
+    if(action==FC_EXIT || patch!=GetBankNum()) StateSele(NORMAL_WORKING_STATE);
+    else if(action>=FC_HOME1) {
+        FlexScreenRequestHome(action-FC_HOME1,1);
+        StateSele(EDAT_WORK_STATE);
+    }
 }
 uint32_t CTRL_EXP_SetProcess(void *Message,uint8_t flag)
 {

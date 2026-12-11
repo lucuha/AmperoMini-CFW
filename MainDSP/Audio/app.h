@@ -319,7 +319,6 @@ extern int32_t looper_audio_buff[AUDIO_FRAME_LEN];
 
 extern int32_t usb_wet_audio_buff[AUDIO_FRAME_LEN];
 extern float float_audio_buff[AUDIO_FRAME_LEN];  
-extern float float_audio_buff_usb[AUDIO_FRAME_LEN];  
 extern float gain_detector[3][AUDIO_FRAME_LEN/2];
 
 __IO extern uint32_t timer_count;

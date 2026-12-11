@@ -42,6 +42,12 @@ static unsigned index_for(unsigned slot, unsigned kind)
 {
     return (kind-1u)*NR_PROFILE_SLOTS+slot;
 }
+/* Keep flash-only code compact; the capture/restore paths below retain
+ * the tuned DSP optimization level and never invoke these routines. */
+#if defined(__GNUC__) && !defined(__clang__) && defined(__ARM_ARCH_7EM__)
+#pragma GCC push_options
+#pragma GCC optimize ("Os")
+#endif
 static unsigned kind_for(unsigned index) { return index/NR_PROFILE_SLOTS+1u; }
 static uint32_t address(unsigned index, unsigned copy)
 {
@@ -133,6 +139,10 @@ static int save(unsigned index, const float *profile)
     return scan(index,&safe,&gen)==(int)copy;
 }
 
+#if defined(__GNUC__) && !defined(__clang__) && defined(__ARM_ARCH_7EM__)
+#pragma GCC pop_options
+#endif
+
 void NrProfileRestore(unsigned slot,unsigned kind,NrProfileHook hook)
 {
     if(slot>=NR_PROFILE_SLOTS || !NrProfileWords(kind) || !hook) return;
@@ -187,6 +197,12 @@ int NrProfileCapture(unsigned slot,unsigned kind,NrProfileHook hook)
     }
     return 1; /* Learn completed; the UI reset is independent of flash I/O. */
 }
+/* Keep flash-only code compact; the capture/restore paths below retain
+ * the tuned DSP optimization level and never invoke these routines. */
+#if defined(__GNUC__) && !defined(__clang__) && defined(__ARM_ARCH_7EM__)
+#pragma GCC push_options
+#pragma GCC optimize ("Os")
+#endif
 void NrProfileService(void)
 {
     for(unsigned n=0;n<CELLS;++n) {
@@ -203,3 +219,8 @@ void NrProfileService(void)
         return;
     }
 }
+
+#if defined(__GNUC__) && !defined(__clang__) && defined(__ARM_ARCH_7EM__)
+#pragma GCC pop_options
+#endif
+

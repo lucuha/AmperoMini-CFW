@@ -3,6 +3,15 @@
 
 #include <stdint.h>
 
+/* The tuned Learn scheduler needs a deadline clock even without optional
+ * debugger/About instrumentation. One codec timestamp, one fixed budget. */
+#if defined(AMPERO_AUDIO_PROFILE) || defined(AMPERO_NR_BACKGROUND)
+extern volatile uint32_t audio_profile_ready_cycle;
+#endif
+#ifdef AMPERO_NR_BACKGROUND
+extern uint32_t audio_learn_period_cycles;
+#endif
+
 #ifdef AMPERO_AUDIO_PROFILE
 typedef struct {
     uint32_t version, enabled, core_hz, period_cycles;
@@ -13,7 +22,6 @@ typedef struct {
 
 /* Debugger readout. Fields may advance independently during live inspection. */
 extern volatile AudioProfileSnapshot audio_profile;
-extern volatile uint32_t audio_profile_ready_cycle;
 extern volatile uint32_t audio_profile_overlapping_irqs;
 enum { AUDIO_STAGE_OTHER, AUDIO_STAGE_LOAD, AUDIO_STAGE_NAM, AUDIO_STAGE_DENOISE,
        AUDIO_STAGE_MSG, AUDIO_STAGE_PRE, AUDIO_STAGE_POST, AUDIO_STAGE_CAPTURE };

@@ -39,8 +39,10 @@ static WM_HWIN hWinGlobalWork;
 #define ID_TEXT_7 (GUI_ID_USER + 0x17)
 #define ID_TEXT_8 (GUI_ID_USER + 0x18)
 #define ID_TEXT_USAGE (GUI_ID_USER + 0x19)
+#ifdef AMPERO_AUDIO_PROFILE
 #define ID_TEXT_TRIP (GUI_ID_USER + 0x1a)
 #define ID_TEXT_LEARN (GUI_ID_USER + 0x1b)
+#endif
 
 #define MY_MESSAGE_1 (WM_USER + 0)
 #define MY_MESSAGE_2 (WM_USER + 1)
@@ -125,8 +127,10 @@ static const GUI_WIDGET_CREATE_INFO _aDialogCreate[] =
 #ifdef AMPERO_FLEX_CHAIN
     {TEXT_CreateIndirect, " ", ID_TEXT_7, 108, 369, 580, 30, 0, 0x0, 0},
     {TEXT_CreateIndirect, " ", ID_TEXT_USAGE, 108, 399, 584, 16, 0, 0x0, 0},
+#ifdef AMPERO_AUDIO_PROFILE
     {TEXT_CreateIndirect, " ", ID_TEXT_TRIP, 108, 415, 584, 16, 0, 0x0, 0},
     {TEXT_CreateIndirect, " ", ID_TEXT_LEARN, 108, 431, 584, 16, 0, 0x0, 0},
+#endif
     {TEXT_CreateIndirect, " ", ID_TEXT_8, 130, 447, 570, 30, 0, 0x0, 0},
 #else
     {TEXT_CreateIndirect, " ", ID_TEXT_7, 108, 369, 502, 51, 0, 0x0, 0},
@@ -767,6 +771,7 @@ static void _cbDialog(WM_MESSAGE * pMsg)
         TEXT_SetTextAlign(hItem, GUI_TA_LEFT | GUI_TA_VCENTER);
         TEXT_SetFont(hItem, GUI_FONT_16_ASCII);
         WM_HideWindow(hItem);
+#ifdef AMPERO_AUDIO_PROFILE
         hItem = WM_GetDialogItem(pMsg->hWin, ID_TEXT_TRIP);
         TEXT_SetTextAlign(hItem, GUI_TA_LEFT | GUI_TA_VCENTER);
         TEXT_SetFont(hItem, GUI_FONT_16_ASCII);
@@ -775,6 +780,7 @@ static void _cbDialog(WM_MESSAGE * pMsg)
         TEXT_SetTextAlign(hItem, GUI_TA_LEFT | GUI_TA_VCENTER);
         TEXT_SetFont(hItem, GUI_FONT_16_ASCII);
         WM_HideWindow(hItem);
+#endif
 #endif
         char str[120];
         Versions = GetVersions1();
@@ -1131,6 +1137,7 @@ static void UsagePercent(char text[5], uint8_t percent)
     else snprintf(text, 5, "%u%%", (unsigned)percent);
 }
 
+#ifdef AMPERO_AUDIO_PROFILE
 static unsigned UsageKCycles(uint32_t cycles)
 {
     return (unsigned)(cycles / 1000u + (cycles % 1000u >= 500u));
@@ -1301,6 +1308,41 @@ static void GlobalUsageRefresh(void)
         WM_HideWindow(item);
     }
 }
+#else
+static void GlobalUsageRefresh(void)
+{
+    static uint32_t last_poll;
+    static FlexUsage last_usage;
+    const uint8_t entered = GlobalMainSelIndex_pre != ABOUT_INDEX;
+    if (GlobalMainSelIndex != ABOUT_INDEX) {
+        if (!entered)
+            WM_HideWindow(WM_GetDialogItem(hWinGlobalWork, ID_TEXT_USAGE));
+        return;
+    }
+    uint32_t now = GetSysTime();
+    if (!entered && now - last_poll < 1000u) return;
+    last_poll = now;
+
+    const uint8_t na = FLEX_USAGE_UNAVAILABLE;
+    FlexUsage usage = {.audio=na, .code=na, .state=na, .history=na};
+    (void)ADSP_FlexUsage(&usage);
+    if (!entered && usage.audio==last_usage.audio && usage.code==last_usage.code &&
+        usage.state==last_usage.state && usage.history==last_usage.history)
+        return;
+    last_usage = usage;
+    char cpu[5], code[5], state[5], history[5], line[64];
+    UsagePercent(cpu, usage.audio);
+    UsagePercent(code, usage.code);
+    UsagePercent(state, usage.state);
+    UsagePercent(history, usage.history);
+    snprintf(line, sizeof line, "DSP %s   Chain RAM: Code %s / State %s / Delay %s",
+             cpu, code, state, history);
+    WM_HWIN item = WM_GetDialogItem(hWinGlobalWork, ID_TEXT_USAGE);
+    TEXT_SetTextColor(item, SetUserColor(COLOR_TEXT_LIGHT));
+    TEXT_SetText(item, line);
+    if (entered) WM_ShowWindow(item);
+}
+#endif
 #endif
 
 void GlobalWork1ms(void)

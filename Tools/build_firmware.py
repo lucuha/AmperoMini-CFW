@@ -108,8 +108,9 @@ def build_target(name, gcc, work, generated, jobs, flex=False, nam_bank=False, c
                         ROOT / "MainMCU/Audio/flexible_primary_store.c",
                         ROOT / "MainMCU/GUI/Screens/flexible_preset_screen.c"]
 
-    if audio_profile and name == "MainDSP":
-        flags += ["-DAMPERO_AUDIO_PROFILE=1"]
+    if audio_profile:
+        flags += ["-DAMPERO_AUDIO_PROFILE=1"]  # opt-in diagnostics, DSP and About
+    if name == "MainDSP":
         if flex_primary and chlorine_preview and runtime.get("AMPERO_DENOISE_ITCM") == "1":
             flags += ["-DAMPERO_DENOISE_ITCM=1"]
         if flex_primary and chlorine_preview and runtime.get("AMPERO_NR_BACKGROUND") == "1":
@@ -161,8 +162,8 @@ def build(gcc, directory, jobs, prefer_c=True, flex=False, nam_bank=False, chlor
     # The tuned Free Chain build uses the linked profiling clock for the
     # audio-priority Denoise worker. Select both sides of the overlay ABI.
     runtime = {
-        "AMPERO_NR_BACKGROUND": "1" if tuned and audio_profile and flex_primary and chlorine_preview else "0",
-        "AMPERO_DENOISE_ITCM": "1" if tuned and audio_profile and flex_primary and chlorine_preview else "0",
+        "AMPERO_NR_BACKGROUND": "1" if tuned and flex_primary and chlorine_preview else "0",
+        "AMPERO_DENOISE_ITCM": "1" if tuned and flex_primary and chlorine_preview else "0",
         "AMPERO_NAM_RESIDUAL_FMA": "1" if tuned and nam_bank else "0",
     }
     directory.mkdir(parents=True, exist_ok=True)
@@ -212,7 +213,7 @@ def main():
     parser.add_argument("--nam-bank", action="store_true", help="enable experimental USB NAM bank")
     parser.add_argument("--tuned-build", action="store_true",
                         help="opt in to measured Cortex-M7 optimization for MainDSP and selected overlays")
-    parser.add_argument("--audio-profile", action="store_true", help="enable DSP cycle counters for debugger readout")
+    parser.add_argument("--audio-profile", action="store_true", help="opt in to detailed DSP timing/miss logs and their About readout")
     parser.add_argument("--legacy-layout", action="store_true",
                         help="retain the fixed placement as the default (recovery/comparison build)")
     args = parser.parse_args()

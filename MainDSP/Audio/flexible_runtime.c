@@ -536,13 +536,15 @@ void flex_dsp_load_pending(void)
         return;
     }
     if (pending == 3) {
-#ifdef AMPERO_AUDIO_PROFILE
+#if defined(AMPERO_AUDIO_PROFILE) || defined(FLEX_DENOISE_WORKER)
         for (unsigned i = 0; i < FLEX_WIRE_SLOTS; ++i) {
             if (candidate.slots[i].category != 6 || candidate.slots[i].model != 43)
                 continue;
             const unsigned key = FlexLearnKnob(6, 43);
             if (!current.slots[i].knobs[key] && candidate.slots[i].knobs[key]) {
+#ifdef AMPERO_AUDIO_PROFILE
                 if(candidate.slots[i].on) audio_learn_begin(i);
+#endif
 #ifdef FLEX_DENOISE_WORKER
                 denoise_worker_arm(i);
 #endif
@@ -669,7 +671,7 @@ void flex_dsp_load_pending(void)
                 /* The particular loaded hook opts in. Older overlays return
                  * their kind, which is deliberately not a capability token. */
                 if(current.slots[slot].category==6 && current.slots[slot].model==43 &&
-                   audio_profile.enabled &&
+                   audio_learn_period_cycles &&
                    profiles[slot](NULL,NR_DEN_BG_ENABLE)==NR_DEN_BG_SUPPORTED)
                     denoise_worker_supported |= 1u<<slot;
 #endif
@@ -811,7 +813,9 @@ void flex_dsp_learn_worker(uint32_t codec_cycle, uint32_t period_cycles)
             /* ACK resets the UI knob to zero. About's Stop/Trip and lack of
              * Done distinguish a retry from successful on-flash completion. */
             if(current.slots[i].knobs[FlexLearnKnob(6,43)]) learn_status|=1u<<i;
+#ifdef AMPERO_AUDIO_PROFILE
             audio_learn_stop_slot(i);
+#endif
         }
     }
     uint16_t waiting=0;

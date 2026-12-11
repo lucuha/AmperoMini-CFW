@@ -445,7 +445,7 @@ __IO int32_t I2S_DMA_rec_buff3b[AUDIO_FRAME_LEN];
 
 void I2S1_receive_ISR(int i2s_rec_cont)
 {   
-#ifdef AMPERO_AUDIO_PROFILE
+#if defined(AMPERO_AUDIO_PROFILE) || defined(FLEX_DENOISE_WORKER)
     const uint32_t irq_cycle = DWT->CYCCNT;
 #endif
     static float old_global_vol = 0.0f;
@@ -506,11 +506,11 @@ void I2S1_receive_ISR(int i2s_rec_cont)
 
     if(!audio_ready_flag)
     {
-#ifdef AMPERO_AUDIO_PROFILE
+#if defined(AMPERO_AUDIO_PROFILE) || defined(FLEX_DENOISE_WORKER)
         audio_profile_ready_cycle = irq_cycle;
-#ifdef AMPERO_FLEX_CHAIN
-        audio_trip_count = 0;
 #endif
+#if defined(AMPERO_AUDIO_PROFILE) && defined(AMPERO_FLEX_CHAIN)
+        audio_trip_count = 0;
 #endif
         audio_ready_flag = 1;
 
@@ -742,7 +742,7 @@ void audio_process_task(void)
 #ifndef AMPERO_FLEX_CHAIN
     const uint64_t process_start_us = GetTimeCun_u64();
 #endif
-#ifdef AMPERO_AUDIO_PROFILE
+#if defined(AMPERO_AUDIO_PROFILE) || defined(FLEX_DENOISE_WORKER)
     const uint32_t ready_cycle = audio_profile_ready_cycle;
 #endif
 #if defined(AMPERO_FLEX_CHAIN) || defined(AMPERO_AUDIO_PROFILE)
@@ -794,7 +794,7 @@ void audio_process_task(void)
 #ifdef FLEX_DENOISE_WORKER
     /* New codec work can now pend. No learn slice may start once audio_ready
      * is set or it is too late relative to this codec callback's timestamp. */
-    if (audio_profile.enabled)
-        flex_dsp_learn_worker(ready_cycle, audio_profile.period_cycles);
+    if (audio_learn_period_cycles)
+        flex_dsp_learn_worker(ready_cycle, audio_learn_period_cycles);
 #endif
 }

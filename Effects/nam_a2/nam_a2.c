@@ -469,19 +469,18 @@ static inline float head_fir(const float *w, const float *h0, const float *h1,
  * are whole/aligned 3ch frames and never overlap. */
 static inline void copy_frames(float *restrict d, const float *restrict src, unsigned n)
 {
-#if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__GNUC__) && !defined(AMPERO_NAM_PORTABLE_RING)
+#if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__ARM_FP) && (__ARM_FP & 4) && \
+    defined(__GNUC__) && !defined(AMPERO_NAM_PORTABLE_RING)
     if (!n) return;
     unsigned packets=n/4,tail=n%4;
     if (packets) {
         __asm__ volatile (
             "1:\n\t"
-            "ldmia %[src]!, {r4-r9}\n\t"
-            "stmia %[dst]!, {r4-r9}\n\t"
-            "ldmia %[src]!, {r4-r9}\n\t"
-            "stmia %[dst]!, {r4-r9}\n\t"
+            "vldmia %[src]!, {s0-s11}\n\t"
+            "vstmia %[dst]!, {s0-s11}\n\t"
             "subs %[n],%[n],#1\n\t" "bne 1b"
             : [dst] "+&r"(d), [src] "+&r"(src), [n] "+&r"(packets)
-            : : "cc", "memory", "r4", "r5", "r6", "r7", "r8", "r9");
+            : : "cc", "memory","s0","s1","s2","s3","s4","s5","s6","s7","s8","s9","s10","s11");
     }
     while(tail--) {
         *d++=*src++;*d++=*src++;*d++=*src++;

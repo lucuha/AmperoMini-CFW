@@ -1143,7 +1143,10 @@ static void GlobalUsageRefresh(void)
     static uint8_t last_trip_available;
     static FlexTripTiming last_trip;
     static FlexLearnWindow last_window;
-    static uint8_t last_window_available;
+    static uint8_t last_window_available, last_peak_available;
+    static FlexLearnPeak last_peak;
+    static uint8_t last_capture_available;
+    static FlexLearnCapture last_capture;
     const uint8_t entered = GlobalMainSelIndex_pre != ABOUT_INDEX;
     if (GlobalMainSelIndex != ABOUT_INDEX) {
         if (!entered) {
@@ -1172,13 +1175,38 @@ static void GlobalUsageRefresh(void)
     }
     FlexLearnWindow window = {0};
     const uint8_t have_window = available && usage.learn_window && ADSP_FlexLearnWindow(&window);
+    FlexLearnPeak peak = {0};
+    uint8_t have_peak = 0;
+    if (!usage.trip && have_window && window.peak_run && window.peak) {
+        if (last_peak_available && window.peak_run==last_window.peak_run &&
+            window.peak==last_window.peak && window.learned_at==last_window.learned_at &&
+            window.slot==last_window.slot) {
+            peak=last_peak;
+            have_peak=1;
+        } else
+            have_peak=ADSP_FlexLearnPeak(&window,&peak);
+    }
+    FlexLearnCapture capture = {0};
+    uint8_t have_capture=0;
+    if (!usage.trip && have_window && window.capture_available && window.peak_run &&
+        window.learned_at>=2 && window.learned_at<=window.blocks) {
+        if (last_capture_available && window.peak_run==last_window.peak_run &&
+            window.learned_at==last_window.learned_at && window.slot==last_window.slot) {
+            capture=last_capture;
+            have_capture=1;
+        } else
+            have_capture=ADSP_FlexLearnCapture(&window,&capture);
+    }
     if (!entered && usage.audio==last_usage.audio && usage.code==last_usage.code &&
         usage.state==last_usage.state && usage.history==last_usage.history &&
         usage.diagnostics==last_usage.diagnostics && usage.load==last_usage.load &&
         usage.nam==last_usage.nam && usage.other==last_usage.other && usage.trip==last_usage.trip &&
         usage.trip_timing==last_usage.trip_timing && usage.trip_generation==last_usage.trip_generation &&
         have_trip==last_trip_available && have_window==last_window_available &&
+        have_peak==last_peak_available && (!have_peak || peak.block==last_peak.block) &&
+        have_capture==last_capture_available &&
         (!have_window || (window.state==last_window.state && window.slot==last_window.slot &&
+                           window.peak_run==last_window.peak_run &&
                            window.peak==last_window.peak && window.period==last_window.period &&
                            window.blocks==last_window.blocks && window.busy==last_window.busy &&
                            window.trip_at==last_window.trip_at && window.learned_at==last_window.learned_at)))
@@ -1187,6 +1215,10 @@ static void GlobalUsageRefresh(void)
     last_trip_available = have_trip;
     last_trip = timing;
     last_window_available = have_window;
+    last_peak_available = have_peak;
+    last_peak = peak;
+    last_capture_available=have_capture;
+    last_capture=capture;
     last_window = window;
     char cpu[5], code[5], state[5], history[5], line[90];
     UsagePercent(cpu, usage.audio);
@@ -1206,8 +1238,21 @@ static void GlobalUsageRefresh(void)
     TEXT_SetText(item, line);
     if (entered) WM_ShowWindow(item);
     item = WM_GetDialogItem(hWinGlobalWork, ID_TEXT_TRIP);
-    if (have_trip) {
-        snprintf(line, sizeof line, "kcy  W%u N%u D%u P%u O%u X%u  T%u/%u",
+    if (have_trip || have_peak) {
+        if (have_peak) {
+            const char *phase = !peak.done || peak.block < peak.done ? "Learn" :
+                                peak.block == peak.done ? "Done" : "Tail";
+            snprintf(line, sizeof line, "PkB%lu %s  W%u N%u D%u P%u O%u X%u T%u/%u kcy",
+                     (unsigned long)peak.block, phase,
+                     UsageKCycles(peak.cycles[FLEX_TIME_WAIT]),
+                     UsageKCycles(peak.cycles[FLEX_TIME_NAM]),
+                     UsageKCycles(peak.cycles[FLEX_TIME_DEN]),
+                     UsageKCycles(peak.cycles[FLEX_TIME_POST]),
+                     UsageKCycles(peak.cycles[FLEX_TIME_OUT]),
+                     UsageKCycles(peak.cycles[FLEX_TIME_OTHER]),
+                     UsageKCycles(peak.cycles[FLEX_TIME_TOTAL]), UsageKCycles(window.period));
+        } else
+            snprintf(line, sizeof line, "kcy  W%u N%u D%u P%u O%u X%u  T%u/%u",
                  UsageKCycles(timing.cycles[FLEX_TIME_WAIT]),
                  UsageKCycles(timing.cycles[FLEX_TIME_NAM]),
                  UsageKCycles(timing.cycles[FLEX_TIME_DEN]),
@@ -1234,10 +1279,17 @@ static void GlobalUsageRefresh(void)
         else strcpy(done, "-");
         if (window.trip_at) snprintf(trip, sizeof trip, "%lu", (unsigned long)window.trip_at);
         else strcpy(trip, "-");
-        snprintf(line, sizeof line, "L%u %s  Pk %u/%u kcy  B%lu  Busy%lu  Done%s  Trip%s",
-                 window.slot + 1u, states[window.state], UsageKCycles(window.peak),
-                 UsageKCycles(window.period), (unsigned long)window.blocks,
-                 (unsigned long)window.busy, done, trip);
+        if (have_capture)
+            snprintf(line, sizeof line, "L%u %s  Busy%lu Done%s  C%u/%u X%u/%u T%u/%u kcy",
+                     window.slot+1u, states[window.state], (unsigned long)window.busy, done,
+                     UsageKCycles(capture.capture), UsageKCycles(capture.previous_capture),
+                     UsageKCycles(capture.other), UsageKCycles(capture.previous_other),
+                     UsageKCycles(capture.total), UsageKCycles(capture.previous_total));
+        else
+            snprintf(line, sizeof line, "L%u %s  Pk %u/%u kcy  B%lu  Busy%lu  Done%s  Trip%s",
+                     window.slot + 1u, states[window.state], UsageKCycles(window.peak),
+                     UsageKCycles(window.period), (unsigned long)window.blocks,
+                     (unsigned long)window.busy, done, trip);
         TEXT_SetTextColor(item, SetUserColor(COLOR_TEXT_LIGHT));
         const GUI_FONT *saved_font = GUI_GetFont();
         GUI_SetFont(GUI_FONT_16_ASCII);

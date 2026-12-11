@@ -58,6 +58,12 @@ void audio_learn_begin(unsigned slot);
 void audio_learn_done(unsigned slot);
 void audio_learn_stop(void);
 void audio_learn_stop_slot(unsigned slot);
+int audio_learn_capture_peak(uint32_t ready, uint32_t response);
+void audio_learn_peak_reply(volatile uint8_t *data);
+/* PendSV-owned timing of NrProfileCapture; zero slot disables measurement. */
+extern uint32_t audio_learn_capture_slot, audio_learn_capture_cycles;
+extern uint32_t audio_learn_capture_seen;
+void audio_learn_capture_reply(volatile uint8_t *data);
 void audio_learn_update(uint32_t response);
 void audio_learn_reply(volatile uint8_t *data);
 #else

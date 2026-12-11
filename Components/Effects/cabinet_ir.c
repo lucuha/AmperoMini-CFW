@@ -499,42 +499,59 @@ static void EnsureRealFftReady(struct CabinetIRState *cab)
  * acc += x * h，x 与 h 均为 CMSIS 打包半谱；DC 与 Nyquist 为实数。
  * acc += x * h for CMSIS packed half spectra; the DC and Nyquist bins are real.
  */
+#if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__ARM_FEATURE_FMA) && defined(__ARM_FP) && (__ARM_FP & 4) && defined(__GNUC__) && !defined(AMPERO_IR_PORTABLE_MAC)
+/* Keep the rare control/format path separate; the compiler need not
+ * duplicate the hot partition kernel while inlining the cabinet body. */
+static __attribute__((noinline,optimize("Os"))) void PackedSpectrumMultiplyAccumulate2(float *acc,const float *x0,const float *x1,
+                                               const float *h0,const float *h1)
+{
+    acc[0]+=x0[0]*h0[0]; acc[1]+=x0[1]*h0[1];
+    acc[0]+=x1[0]*h1[0]; acc[1]+=x1[1]*h1[1];
+    acc+=2;x0+=2;x1+=2;h0+=2;h1+=2;
+    unsigned groups=(CABINET_IR_FFT_POINTS-2u)/6u;
+    _Static_assert(CABINET_IR_FFT_POINTS==128,"paired spectrum tile count");
+    __asm__ volatile (
+        "1:\n\t"
+        "vldmia %[a], {s18-s23}\n\t"
+
+        "vldmia %[x0]!, {s0-s5}\n\t"
+        "vldmia %[h0]!, {s6-s11}\n\t"
+        "vnmul.f32 s12,s7,s1\n\t" "vmul.f32 s13,s6,s1\n\t"
+        "vnmul.f32 s14,s9,s3\n\t" "vmul.f32 s15,s8,s3\n\t"
+        "vnmul.f32 s16,s11,s5\n\t" "vmul.f32 s17,s10,s5\n\t"
+        "vfma.f32 s12,s6,s0\n\t" "vfma.f32 s13,s7,s0\n\t"
+        "vfma.f32 s14,s8,s2\n\t" "vfma.f32 s15,s9,s2\n\t"
+        "vfma.f32 s16,s10,s4\n\t" "vfma.f32 s17,s11,s4\n\t"
+        "vadd.f32 s18,s18,s12\n\t" "vadd.f32 s19,s19,s13\n\t"
+        "vadd.f32 s20,s20,s14\n\t" "vadd.f32 s21,s21,s15\n\t"
+        "vadd.f32 s22,s22,s16\n\t" "vadd.f32 s23,s23,s17\n\t"
+
+        "vldmia %[x1]!, {s0-s5}\n\t"
+        "vldmia %[h1]!, {s6-s11}\n\t"
+        "vnmul.f32 s12,s7,s1\n\t" "vmul.f32 s13,s6,s1\n\t"
+        "vnmul.f32 s14,s9,s3\n\t" "vmul.f32 s15,s8,s3\n\t"
+        "vnmul.f32 s16,s11,s5\n\t" "vmul.f32 s17,s10,s5\n\t"
+        "vfma.f32 s12,s6,s0\n\t" "vfma.f32 s13,s7,s0\n\t"
+        "vfma.f32 s14,s8,s2\n\t" "vfma.f32 s15,s9,s2\n\t"
+        "vfma.f32 s16,s10,s4\n\t" "vfma.f32 s17,s11,s4\n\t"
+        "vadd.f32 s18,s18,s12\n\t" "vadd.f32 s19,s19,s13\n\t"
+        "vadd.f32 s20,s20,s14\n\t" "vadd.f32 s21,s21,s15\n\t"
+        "vadd.f32 s22,s22,s16\n\t" "vadd.f32 s23,s23,s17\n\t"
+
+        "vstmia %[a]!, {s18-s23}\n\t"
+        "subs %[n],%[n],#1\n\t" "bne 1b"
+        : [a] "+&r"(acc), [x0] "+&r"(x0), [x1] "+&r"(x1),
+          [h0] "+&r"(h0), [h1] "+&r"(h1), [n] "+&r"(groups)
+        :
+        : "cc","memory","s0","s1","s2","s3","s4","s5","s6","s7",
+          "s8","s9","s10","s11","s12","s13","s14","s15",
+          "s16","s17","s18","s19","s20","s21","s22","s23");
+}
+#else
 static void PackedSpectrumMultiplyAccumulate(float *acc, const float *x, const float *h)
 {
     acc[0] += x[0] * h[0];
     acc[1] += x[1] * h[1];
-
-#if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__ARM_FEATURE_FMA) && defined(__ARM_FP) && (__ARM_FP & 4) && defined(__GNUC__) && !defined(AMPERO_IR_PORTABLE_MAC)
-    /* Process two adjacent complex bins using only caller-saved FP registers.
-     * Keep the rounded product, fused product and separate addition of the
-     * GNU firmware build, as well as the original sequential table access. */
-    acc+=2; x+=2; h+=2;
-    unsigned groups=(CABINET_IR_FFT_POINTS-2u)/4u;
-    _Static_assert(CABINET_IR_FFT_POINTS==128,"packed convolution tile count");
-    __asm__ volatile (
-        "1:\n\t"
-        "vldmia %[x]!, {s0-s3}\n\t"
-        "vldmia %[h]!, {s4-s7}\n\t"
-        "vldmia %[a], {s8-s11}\n\t"
-        "vnmul.f32 s12,s5,s1\n\t" "vmul.f32 s13,s4,s1\n\t"
-        "vnmul.f32 s14,s7,s3\n\t" "vmul.f32 s15,s6,s3\n\t"
-        "vfma.f32 s12,s4,s0\n\t" "vfma.f32 s13,s5,s0\n\t"
-        "vfma.f32 s14,s6,s2\n\t" "vfma.f32 s15,s7,s2\n\t"
-        "vadd.f32 s8,s8,s12\n\t"
-        "vadd.f32 s9,s9,s13\n\t"
-        "vadd.f32 s10,s10,s14\n\t"
-        "vadd.f32 s11,s11,s15\n\t"
-        "vstmia %[a]!, {s8-s11}\n\t"
-        "subs %[n],%[n],#1\n\t" "bne 1b"
-        : [x] "+&r"(x), [h] "+&r"(h), [a] "+&r"(acc), [n] "+&r"(groups)
-        :
-        : "cc", "memory",
-          "s0","s1","s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","s12","s13","s14","s15");
-    /* One bin remains; DC/Nyquist were handled separately above. */
-    const float xr=x[0], xi=x[1], hr=h[0], hi=h[1];
-    acc[0] += xr * hr - xi * hi;
-    acc[1] += xr * hi + xi * hr;
-#else
     for (int bin = 2; bin < CABINET_IR_FFT_POINTS; bin += 2)
     {
         float xr = x[bin], xi = x[bin + 1];
@@ -543,8 +560,9 @@ static void PackedSpectrumMultiplyAccumulate(float *acc, const float *x, const f
         acc[bin]     += xr * hr - xi * hi;
         acc[bin + 1] += xr * hi + xi * hr;
     }
-#endif
 }
+
+#endif
 
 static void setup(struct CabinetIRState *cab)
 {
@@ -623,11 +641,22 @@ void CabinetIRProcess(struct CabinetIRState *cab, float *data, uint16_t frameSiz
         memset(cab->spectrum_accumulator, 0, sizeof(cab->spectrum_accumulator));
         {
             uint32_t slot = cab->ring_head;
+#if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__ARM_FEATURE_FMA) && defined(__ARM_FP) && (__ARM_FP & 4) && defined(__GNUC__) && !defined(AMPERO_IR_PORTABLE_MAC)
+            _Static_assert(CABINET_IR_PARTITION_COUNT%2==0,"CAB partition pair count");
+            for (unsigned k=0;k<CABINET_IR_PARTITION_COUNT;k+=2) {
+                const unsigned prev=(slot+CABINET_IR_PARTITION_COUNT-1u)%CABINET_IR_PARTITION_COUNT;
+                PackedSpectrumMultiplyAccumulate2(cab->spectrum_accumulator,
+                    cab->input_spectrum_ring[slot],cab->input_spectrum_ring[prev],
+                    cab->ir_spectrum[k],cab->ir_spectrum[k+1]);
+                slot=(prev+CABINET_IR_PARTITION_COUNT-1u)%CABINET_IR_PARTITION_COUNT;
+            }
+#else
             for (int k = 0; k < CABINET_IR_PARTITION_COUNT; k++)
             {
                 PackedSpectrumMultiplyAccumulate(cab->spectrum_accumulator, cab->input_spectrum_ring[slot], cab->ir_spectrum[k]);
                 slot = (slot == 0U) ? (CABINET_IR_PARTITION_COUNT - 1U) : (slot - 1U);
             }
+#endif
         }
 
         arm_rfft_fast_f32(&cab->real_fft, cab->spectrum_accumulator, cab->time_output, 1);

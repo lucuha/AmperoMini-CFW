@@ -118,7 +118,7 @@ void nam_a2_device_stereo(NamA2Device *s,float *samples,unsigned frames)
         /* The exact phase accumulator emits at most ceil(CHUNK*160/147).
          * One model call lets its 16-frame kernel span the old 32-frame split. */
         float model_in[MODEL_CAPACITY],model_out[MODEL_CAPACITY];
-        uint8_t counts[CHUNK];
+        const unsigned initial_up=s->up_phase;
         unsigned size=frames>CHUNK?CHUNK:frames, count=0;
         unsigned ip=s->in_pos,up=s->up_phase;
         /* next_in starts at zero after reset and the scalar tick also ends
@@ -133,19 +133,23 @@ void nam_a2_device_stereo(NamA2Device *s,float *samples,unsigned frames)
             if(up<13u) {
                 model_in[count++]=convolve(s->input,ip,NAM_SRC_INPUT_RING,nam_src_up[up+147u]);
                 up+=134u;
-                counts[i]=2;
+
             } else {
                 up-=13u;
-                counts[i]=1;
+
             }
         }
         s->in_pos=ip;s->up_phase=up;s->next_in=0;
         nam_a2_process(&s->model,model_in,model_out,count);
         count=0;
-        unsigned op=s->out_pos,down=s->down_phase;
+        unsigned op=s->out_pos,down=s->down_phase,publish_up=initial_up;
         for(unsigned i=0;i<size;++i) {
-            for(unsigned j=0;j<counts[i];++j)
+            op=push(s->output,op,NAM_SRC_OUTPUT_RING,model_out[count++]);
+            if(publish_up<13u) {
                 op=push(s->output,op,NAM_SRC_OUTPUT_RING,model_out[count++]);
+                publish_up+=134u;
+            } else
+                publish_up-=13u;
             unsigned ahead = 1u+(down>134u);
             float y=convolve(s->output,op-ahead,NAM_SRC_OUTPUT_RING,nam_src_down[down]);
             down+=13;

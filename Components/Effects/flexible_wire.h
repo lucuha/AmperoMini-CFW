@@ -13,13 +13,18 @@ enum {
 #define FLEX_WIRE_USAGE UINT32_C(0x3004000c)
 #define FLEX_WIRE_TRIP UINT32_C(0x3004000d)
 #define FLEX_WIRE_LEARN_WINDOW UINT32_C(0x3004000e)
+#define FLEX_WIRE_LEARN_PEAK UINT32_C(0x3004000f)
+#define FLEX_WIRE_LEARN_CAPTURE UINT32_C(0x30040010)
+enum { FLEX_LEARN_PEAK_VERSION=1, FLEX_LEARN_RUN_ID=52, FLEX_LEARN_PEAK_CAP=60 };
+enum { FLEX_LEARN_CAPTURE_VERSION=1, FLEX_LEARN_CAPTURE_CAP=61 };
 enum { FLEX_LEARN_WINDOW_VERSION = 1, FLEX_USAGE_LEARN_WINDOW = 27 };
 enum { FLEX_LEARN_IDLE, FLEX_LEARN_RUNNING, FLEX_LEARN_TAIL,
        FLEX_LEARN_FINISHED, FLEX_LEARN_TRIPPED, FLEX_LEARN_STOPPED };
 enum { FLEX_LEARN_WINDOW_PAYLOAD = 4 + 6 * 8 };
 typedef struct {
     uint32_t peak, period, blocks, busy, trip_at, learned_at;
-    uint8_t state, slot;
+    uint8_t state, slot, capture_available;
+    uint32_t peak_run; /* 0 if a companion peak packet is unsupported */
 } FlexLearnWindow;
 uint8_t ADSP_FlexLearnWindow(FlexLearnWindow *window);
 enum { FLEX_TRIP_TIMING_VERSION = 1, FLEX_USAGE_TRIP_CAPABILITY = 18, FLEX_USAGE_TRIP_GENERATION = 19 };
@@ -31,6 +36,18 @@ typedef struct {
     uint32_t cycles[FLEX_TIME_COUNT], period;
 } FlexTripTiming;
 uint8_t ADSP_FlexTripTiming(uint8_t stage, uint32_t generation, FlexTripTiming *timing);
+enum { FLEX_LEARN_PEAK_PAYLOAD = 2 + 8 * (3 + FLEX_TIME_TOTAL) };
+typedef struct {
+    uint32_t block, done, cycles[FLEX_TIME_COUNT];
+} FlexLearnPeak;
+uint8_t ADSP_FlexLearnPeak(const FlexLearnWindow *window, FlexLearnPeak *peak);
+/* Pair order: completion block, then the immediately previous audio block.
+ * Capture is the monitored slot's NrProfileCapture wall time, within OTHER. */
+enum { FLEX_LEARN_CAPTURE_VALUES=6, FLEX_LEARN_CAPTURE_PAYLOAD=2+8*(2+FLEX_LEARN_CAPTURE_VALUES) };
+typedef struct {
+    uint32_t capture, previous_capture, other, previous_other, total, previous_total;
+} FlexLearnCapture;
+uint8_t ADSP_FlexLearnCapture(const FlexLearnWindow *window, FlexLearnCapture *capture);
 enum { FLEX_USAGE_VERSION=1, FLEX_USAGE_UNAVAILABLE=127 };
 enum { FLEX_USAGE_DIAG_VERSION=2, FLEX_USAGE_LATCH_VERSION=3, FLEX_USAGE_PHASE_VERSION=4 };
 enum { FLEX_TRIP_NONE, FLEX_TRIP_OTHER, FLEX_TRIP_LOAD, FLEX_TRIP_NAM, FLEX_TRIP_DENOISE,

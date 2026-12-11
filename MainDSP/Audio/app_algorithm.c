@@ -43,7 +43,6 @@ static const uint32_t algor_load_addr[9] = { ALGOR_FUNC_LOADADDR1,
 
 float float_audio_buff[AUDIO_FRAME_LEN];
 float float_audio_buff_usb[AUDIO_FRAME_LEN];
-float float_audio_buff_usb_rec[AUDIO_FRAME_LEN];
 
 static float NR_audio_buff[AUDIO_FRAME_LEN];
 static float CAB_audio_buff[AUDIO_HALF_FRAME_LEN];
@@ -73,19 +72,6 @@ GainDetectorParam mGainDetector;
 #define GAIN_DETECTOR_ATTACK_SECONDS				10e-3f
 #define GAIN_DETECTOR_RELEASE_SECONDS			500e-3f
 
-static __inline void gainDetection(float input, float *prevEnv, float attackCoeff, float releaseCoeff )
-{
-	float input_magnitude = fabsf(input);
-	if (*prevEnv < input_magnitude)
-	{
-		*prevEnv = input_magnitude + attackCoeff * (*prevEnv - input_magnitude);
-	}
-	else
-	{
-		*prevEnv = input_magnitude + releaseCoeff * (*prevEnv - input_magnitude);
-	}
-}
-
 void GainDetectorInit( int32_t sampleRate )
 {		
 	mGainDetector.attackCoeff   = expf(-2.1972f / (sampleRate * GAIN_DETECTOR_ATTACK_SECONDS));
@@ -93,11 +79,17 @@ void GainDetectorInit( int32_t sampleRate )
 }
 
 void GainDetectorProcess(float *pData, float *gain, int16_t frameSize)
-{	
-	for (int i=0; i<frameSize; i++)
-	{
-		gainDetection(pData[i], gain, mGainDetector.attackCoeff, mGainDetector.releaseCoeff );
-	}
+{
+    if (frameSize <= 0) return;
+    const float attack = mGainDetector.attackCoeff;
+    const float release = mGainDetector.releaseCoeff;
+    float envelope = *gain;
+    for (int i = 0; i < frameSize; ++i) {
+        const float magnitude = fabsf(pData[i]);
+        const float coeff = envelope < magnitude ? attack : release;
+        envelope = magnitude + coeff * (envelope - magnitude);
+    }
+    *gain = envelope;
 }
 
 void int_to_float(float *float_data, int32_t *int_data, int32_t len)
@@ -333,13 +325,22 @@ void algorithm_process(int32_t *data)
 
     uchar tmp_onoff = 0;
 #ifdef AMPERO_FLEX_CHAIN
+#ifdef AMPERO_AUDIO_PROFILE
+    audio_profile_stage = AUDIO_STAGE_MSG;
+#endif
     flex_dsp_apply_live_controls();
+#ifdef AMPERO_AUDIO_PROFILE
+    audio_profile_stage = AUDIO_STAGE_PRE;
+#endif
 #endif
 
     if(_param.output_gradual_step == GRADUAL_STEP_MUTE)
     {
         _param.audio_process_time = 0;
         overload_cnt = 0;
+#ifdef AMPERO_AUDIO_PROFILE
+        audio_profile_trip = 0;
+#endif
 
         if(_param.algorithm_init_flag != 1)
         {
@@ -360,7 +361,7 @@ void algorithm_process(int32_t *data)
 #endif
         flex_dsp_load_pending();
 #ifdef AMPERO_AUDIO_PROFILE
-        audio_profile_stage = AUDIO_STAGE_OTHER;
+        audio_profile_stage = AUDIO_STAGE_PRE;
 #endif
 #endif
         global_eq_init();
@@ -391,6 +392,10 @@ void algorithm_process(int32_t *data)
                 algorithm_list_process(float_audio_buff, AUDIO_FRAME_LEN);
 #endif
         }
+#ifdef AMPERO_AUDIO_PROFILE
+        audio_profile_stage = AUDIO_STAGE_POST;
+        AUDIO_TRIP_MARK(FLEX_TIME_POST);
+#endif
 
         tmp_onoff = (uchar)_param.global_eq_state;
         GlobalEQProcess(float_audio_buff, AUDIO_FRAME_LEN, _param.global_eq_param, NULL, &tmp_onoff, NULL, NULL);
@@ -404,10 +409,9 @@ void algorithm_process(int32_t *data)
             gain_detector[1][i/2] += data_l;
             gain_detector[2][i/2] += data_r;
 
-            float_audio_buff_usb_rec[i] = data_l;
-            float_audio_buff_usb_rec[i + 1] = data_r;
+            usb_wet_audio_buff[i] = (int32_t)(data_l * UNIT);
+            usb_wet_audio_buff[i+1] = (int32_t)(data_r * UNIT);
         }
-        flaot_to_int(usb_wet_audio_buff, float_audio_buff_usb_rec, AUDIO_FRAME_LEN);
 
         postProcess(float_audio_buff,AUDIO_FRAME_LEN);
 

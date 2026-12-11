@@ -12,6 +12,12 @@ enum {
 /* NULL means identify. A non-NULL buffer means import (restore!=0) or
  * consume a newly learned profile (restore==0). Invalid import is ignored. */
 typedef unsigned (*NrProfileHook)(float *data, unsigned restore);
+/* Optional CHR Denoise worker protocol. NULL-only; non-NR effects never
+ * receive these commands. Keeps descriptors and profile format unchanged. */
+enum {
+    NR_DEN_BG_ENABLE=0xDE01, NR_DEN_BG_STEP, NR_DEN_BG_CANCEL, NR_DEN_BG_ARMABLE,
+    NR_DEN_BG_SUPPORTED=0xDEA1, NR_DEN_BG_WAIT, NR_DEN_BG_MORE, NR_DEN_BG_FINISHED, NR_DEN_BG_RELEARN
+};
 
 static inline unsigned NrProfileWords(unsigned kind)
 {

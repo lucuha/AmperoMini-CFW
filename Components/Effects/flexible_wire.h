@@ -11,11 +11,34 @@ enum {
 #define FLEX_WIRE_COMMIT UINT32_C(0x30040002)
 #define FLEX_WIRE_STATUS UINT32_C(0x30040003)
 #define FLEX_WIRE_USAGE UINT32_C(0x3004000c)
-enum { FLEX_USAGE_VERSION=1, FLEX_USAGE_UNAVAILABLE=127 };
-enum { FLEX_USAGE_DIAG_VERSION=2 };
+#define FLEX_WIRE_TRIP UINT32_C(0x3004000d)
+#define FLEX_WIRE_LEARN_WINDOW UINT32_C(0x3004000e)
+enum { FLEX_LEARN_WINDOW_VERSION = 1, FLEX_USAGE_LEARN_WINDOW = 27 };
+enum { FLEX_LEARN_IDLE, FLEX_LEARN_RUNNING, FLEX_LEARN_TAIL,
+       FLEX_LEARN_FINISHED, FLEX_LEARN_TRIPPED, FLEX_LEARN_STOPPED };
+enum { FLEX_LEARN_WINDOW_PAYLOAD = 4 + 6 * 8 };
 typedef struct {
-    uint8_t audio, code, state, history, diagnostics;
+    uint32_t peak, period, blocks, busy, trip_at, learned_at;
+    uint8_t state, slot;
+} FlexLearnWindow;
+uint8_t ADSP_FlexLearnWindow(FlexLearnWindow *window);
+enum { FLEX_TRIP_TIMING_VERSION = 1, FLEX_USAGE_TRIP_CAPABILITY = 18, FLEX_USAGE_TRIP_GENERATION = 19 };
+/* Elapsed CYCCNT, including IRQ preemption in the interrupted stage. */
+enum { FLEX_TIME_WAIT, FLEX_TIME_NAM, FLEX_TIME_DEN, FLEX_TIME_POST,
+       FLEX_TIME_OUT, FLEX_TIME_OTHER, FLEX_TIME_TOTAL, FLEX_TIME_COUNT };
+enum { FLEX_TRIP_TIMING_PAYLOAD = 2 + 8 * (FLEX_TIME_COUNT + 2) };
+typedef struct {
+    uint32_t cycles[FLEX_TIME_COUNT], period;
+} FlexTripTiming;
+uint8_t ADSP_FlexTripTiming(uint8_t stage, uint32_t generation, FlexTripTiming *timing);
+enum { FLEX_USAGE_VERSION=1, FLEX_USAGE_UNAVAILABLE=127 };
+enum { FLEX_USAGE_DIAG_VERSION=2, FLEX_USAGE_LATCH_VERSION=3, FLEX_USAGE_PHASE_VERSION=4 };
+enum { FLEX_TRIP_NONE, FLEX_TRIP_OTHER, FLEX_TRIP_LOAD, FLEX_TRIP_NAM, FLEX_TRIP_DENOISE,
+       FLEX_TRIP_MSG, FLEX_TRIP_PRE, FLEX_TRIP_POST, FLEX_TRIP_CAPTURE };
+typedef struct {
+    uint8_t audio, code, state, history, diagnostics, trip, trip_timing, learn_window;
     uint16_t load, nam, other;
+    uint32_t trip_generation;
 } FlexUsage;
 uint8_t ADSP_FlexUsage(FlexUsage *usage);
 #define FLEX_WIRE_LEARN_STATUS UINT32_C(0x3004000b)

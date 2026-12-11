@@ -3246,20 +3246,95 @@ static uint8_t flex_spi_nam(uint16_t token,unsigned model)
 }
 #endif
 
+static uint8_t flex_spi_read32(const uint8_t *in, uint32_t *out)
+{
+    uint32_t value = 0;
+    for (unsigned n = 0; n < 8; ++n) {
+        if (in[n] > 15u)
+            return 0;
+        value |= (uint32_t)in[n] << (4 * n);
+    }
+    *out = value;
+    return 1;
+}
+
 uint8_t ADSP_FlexUsage(FlexUsage *usage)
 {
     if (!flex_spi_transfer(FLEX_WIRE_USAGE,NULL,0)) return 0;
     const uint8_t *p = SPI_RecPack + MIDI_HEAD_SIZE;
-    if (p[0] != FLEX_USAGE_VERSION && p[0] != FLEX_USAGE_DIAG_VERSION) return 0;
+    if (p[0] < FLEX_USAGE_VERSION || p[0] > FLEX_USAGE_PHASE_VERSION) return 0;
     for (unsigned n = 1; n <= 4; ++n)
         if (p[n] > 100u && p[n] != FLEX_USAGE_UNAVAILABLE) return 0;
     *usage = (FlexUsage){.audio=p[1], .code=p[2], .state=p[3], .history=p[4]};
-    if (p[0] == FLEX_USAGE_DIAG_VERSION) {
+    if (p[0] >= FLEX_USAGE_DIAG_VERSION) {
+        usage->learn_window = p[0] == FLEX_USAGE_PHASE_VERSION &&
+            p[FLEX_USAGE_LEARN_WINDOW] == FLEX_LEARN_WINDOW_VERSION;
+        if (p[0] == FLEX_USAGE_PHASE_VERSION && p[FLEX_USAGE_TRIP_CAPABILITY] == FLEX_TRIP_TIMING_VERSION)
+            usage->trip_timing = flex_spi_read32(p + FLEX_USAGE_TRIP_GENERATION, &usage->trip_generation);
+        if ((p[0] == FLEX_USAGE_LATCH_VERSION && p[17] <= FLEX_TRIP_DENOISE) ||
+            (p[0] == FLEX_USAGE_PHASE_VERSION && p[17] <= FLEX_TRIP_CAPTURE))
+            usage->trip = p[17];
         usage->diagnostics = 1;
         usage->load = flex_spi_read(p+5);
         usage->nam = flex_spi_read(p+9);
         usage->other = flex_spi_read(p+13);
     }
+    return 1;
+}
+
+uint8_t ADSP_FlexTripTiming(uint8_t stage, uint32_t generation, FlexTripTiming *timing)
+{
+    _Static_assert(FLEX_TRIP_TIMING_PAYLOAD <= SPI_BUFF_LEN - MIDI_HEAD_SIZE - MIDI_TAIL_SIZE,
+                   "Trip reply does not fit in SPI payload");
+    if (stage == FLEX_TRIP_NONE || stage > FLEX_TRIP_CAPTURE ||
+        !flex_spi_transfer(FLEX_WIRE_TRIP, NULL, 0))
+        return 0;
+    const uint8_t *p = SPI_RecPack + MIDI_HEAD_SIZE;
+    uint32_t echoed;
+    if (p[0] != FLEX_TRIP_TIMING_VERSION || p[1] != stage ||
+        !flex_spi_read32(p + 2 + 8 * (FLEX_TIME_COUNT + 1), &echoed) ||
+        echoed != generation)
+        return 0;
+    uint32_t values[FLEX_TIME_COUNT + 1];
+    for (unsigned i = 0; i <= FLEX_TIME_COUNT; ++i)
+        if (!flex_spi_read32(p + 2 + 8 * i, &values[i]))
+            return 0;
+    uint32_t remaining = values[FLEX_TIME_TOTAL];
+    for (unsigned i = 0; i < FLEX_TIME_TOTAL; ++i) {
+        if (values[i] > remaining)
+            return 0;
+        remaining -= values[i];
+    }
+    if (remaining || !values[FLEX_TIME_COUNT])
+        return 0;
+    for (unsigned i = 0; i < FLEX_TIME_COUNT; ++i)
+        timing->cycles[i] = values[i];
+    timing->period = values[FLEX_TIME_COUNT];
+    return 1;
+}
+
+uint8_t ADSP_FlexLearnWindow(FlexLearnWindow *window)
+{
+    _Static_assert(FLEX_LEARN_WINDOW_PAYLOAD <= SPI_BUFF_LEN - MIDI_HEAD_SIZE - MIDI_TAIL_SIZE,
+                   "Learn window reply does not fit in SPI payload");
+    if (!flex_spi_transfer(FLEX_WIRE_LEARN_WINDOW, NULL, 0))
+        return 0;
+    const uint8_t *p = SPI_RecPack + MIDI_HEAD_SIZE;
+    if (p[0] != FLEX_LEARN_WINDOW_VERSION || p[1] > FLEX_LEARN_STOPPED ||
+        p[2] >= FLEX_WIRE_SLOTS || p[3])
+        return 0;
+    uint32_t fields[6];
+    for (unsigned i = 0; i < 6; ++i)
+        if (!flex_spi_read32(p + 4 + 8 * i, &fields[i]))
+            return 0;
+    if ((p[1] && !fields[1]) || fields[4] > fields[2] + (fields[2] != UINT32_MAX) ||
+        fields[5] > fields[2] + (fields[2] != UINT32_MAX) ||
+        (p[1] == FLEX_LEARN_TRIPPED) != (fields[4] != 0) ||
+        ((p[1] == FLEX_LEARN_TAIL || p[1] == FLEX_LEARN_FINISHED) && !fields[5]))
+        return 0;
+    *window = (FlexLearnWindow){.state=p[1], .slot=p[2], .peak=fields[0], .period=fields[1],
+                               .blocks=fields[2], .busy=fields[3], .trip_at=fields[4],
+                               .learned_at=fields[5]};
     return 1;
 }
 

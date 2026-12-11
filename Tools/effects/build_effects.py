@@ -233,6 +233,8 @@ ampero_sdram_size = 0x{sdram[1]:X};
         # Literal pools keep absolute references as single ABS32 words. This
         # lets the loader avoid rewriting pairs of Thumb instructions.
         flags += ["-mno-movt", "-DAMPERO_FLEX_OVERLAY=1"]
+        if meta["id"] == "chr_denoise" and os.environ.get("AMPERO_NR_BACKGROUND") == "1":
+            flags += ["-DAMPERO_NR_BACKGROUND=1"]
     objects = []
     for src in [*meta["sources"], runtime or SDK / "effect_runtime.c"]:
         obj = out / (src.stem + ".o")

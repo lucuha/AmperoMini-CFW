@@ -202,18 +202,42 @@ void looper_drum_sync(void)
     previous_sync_pin_level = sync_pin_level;  
 }
 
+/* OFF discards the input and outputs zeros. Advance the two ramps
+ * without touching PCM, using the same per-word rounding as the active path. */
+static float advance_muted_gain(float level, float target)
+{
+    if (level < target) {
+        for (unsigned i = 0; i < AUDIO_FRAME_LEN; ++i) {
+            level += 0.0001f;
+            if (level >= target) return target;
+        }
+    } else if (level > target) {
+        for (unsigned i = 0; i < AUDIO_FRAME_LEN; ++i) {
+            level -= 0.0001f;
+            if (level <= target) return target;
+        }
+    }
+    return level;
+}
+
 void looper_process(void)
 {
     static float old_rec_vol = 0.f;
     static float old_play_vol = 0.f;
 
-    volume_control_float(looper_audio_buff, &old_rec_vol, (float)_param.looper_rec_vol* D255);
+    const float rec_target = (float)_param.looper_rec_vol * D255;
+    if (_param.looper_state == LOOPER_STATE_OFF) {
+        old_rec_vol = advance_muted_gain(old_rec_vol, rec_target);
+        looper_off();
+        old_play_vol = advance_muted_gain(old_play_vol, (float)_param.looper_play_vol * D255);
+        _param.looper_rec_time = 0;
+        _param.looper_progress_time = 0;
+        return;
+    }
+    volume_control_float(looper_audio_buff, &old_rec_vol, rec_target);
 
     switch(_param.looper_state)
     {
-        case LOOPER_STATE_OFF:
-            looper_off();
-            break;
         case LOOPER_STATE_REC:
             looper_record();
             break;

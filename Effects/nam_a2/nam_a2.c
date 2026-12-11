@@ -149,10 +149,12 @@ static inline void pair(float *restrict z, const float *x, const float *y,
      * three-channel frame as one group. Within each channel the VFMA order
      * is identical to the portable pair; there is no coefficient repacking.
      * x, y, z and w are float-aligned (VLDM/VSTM require word alignment).
-     * The two seeds differ only in whether each frame starts from bias or z.
+     * Single aligned load seeds each accumulator trio. In the primary
+     * firmware weights/bias are read from the fast active-model buffer.
+     * A possible odd frame is handled first, then two frames per branch;
+     * the per-frame order is unchanged.
      */
-#define NAM_PAIR_ASM(seed) \
-    "1:\n\t" \
+#define NAM_PAIR_ONE(seed) \
     "vldmia %[x]!, {s18-s20}\n\t" \
     "vldmia %[y]!, {s21-s23}\n\t" \
     seed \
@@ -162,24 +164,65 @@ static inline void pair(float *restrict z, const float *x, const float *y,
     "vfma.f32 s24,s9,s21\n\t"   "vfma.f32 s25,s12,s21\n\t"  "vfma.f32 s26,s15,s21\n\t" \
     "vfma.f32 s24,s10,s22\n\t"  "vfma.f32 s25,s13,s22\n\t"  "vfma.f32 s26,s16,s22\n\t" \
     "vfma.f32 s24,s11,s23\n\t"  "vfma.f32 s25,s14,s23\n\t"  "vfma.f32 s26,s17,s23\n\t" \
-    "vstmia %[z]!, {s24-s26}\n\t" "subs %[n], %[n], #1\n\t" "bne 1b"
+    "vstmia %[z]!, {s24-s26}\n\t"
+#define NAM_PAIR_ASM(seed) \
+    "lsrs %[n],%[n],#1\n\t" \
+    "bcc 1f\n\t" \
+    NAM_PAIR_ONE(seed) \
+    "cmp %[n],#0\n\t" "beq 2f\n\t" \
+    "1:\n\t" \
+    NAM_PAIR_ONE(seed) \
+    NAM_PAIR_ONE(seed) \
+    "subs %[n],%[n],#1\n\t" "bne 1b\n\t" \
+    "2:\n\t"
+/* Fixed full-size batches amortize control four frames at a time.
+ * Mixed/partial/tick calls retain the original odd-frame-safe path. */
+#ifdef AMPERO_NAM_FAST_DATA
+#define NAM_PAIR_FULL(seed) \
+    "movs %[n],#4\n\t" \
+    "1:\n\t" \
+    NAM_PAIR_ONE(seed) NAM_PAIR_ONE(seed) NAM_PAIR_ONE(seed) NAM_PAIR_ONE(seed) \
+    "subs %[n],%[n],#1\n\t" "bne 1b\n\t"
+#endif
 #define NAM_PAIR_RW [x] "+&r"(x), [y] "+&r"(y), [z] "+&r"(z), [n] "+&r"(n)
 #define NAM_PAIR_CLOBBER "cc","memory","s0","s1","s2","s3","s4","s5","s6","s7","s8","s9", \
     "s10","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26"
+#ifdef AMPERO_NAM_FAST_DATA
+    _Static_assert(NAM_BATCH == 16, "full tap microkernel requires 16 frames");
+    if (n == NAM_BATCH) {
+        if (bias) {
+            __asm__ volatile (
+                "vldmia %[w], {s0-s17}\n\t"
+                NAM_PAIR_FULL("vldmia %[bias], {s24-s26}\n\t")
+                : NAM_PAIR_RW : [w] "r"(w), [bias] "r"(bias)
+                : NAM_PAIR_CLOBBER);
+        } else {
+            __asm__ volatile (
+                "vldmia %[w], {s0-s17}\n\t"
+                NAM_PAIR_FULL("vldmia %[z], {s24-s26}\n\t")
+                : NAM_PAIR_RW : [w] "r"(w) : NAM_PAIR_CLOBBER);
+        }
+        return;
+    }
+#endif
     if (!n) return;
     if (bias) {
         __asm__ volatile (
-            "vldmia %[w], {s0-s17}\n\t" "vldmia %[bias], {s28-s30}\n\t"
-            NAM_PAIR_ASM("vmov.f32 s24,s28\n\t" "vmov.f32 s25,s29\n\t" "vmov.f32 s26,s30\n\t")
+            "vldmia %[w], {s0-s17}\n\t"
+            NAM_PAIR_ASM("vldmia %[bias], {s24-s26}\n\t")
             : NAM_PAIR_RW : [w] "r"(w), [bias] "r"(bias)
-            : NAM_PAIR_CLOBBER,"s28","s29","s30");
+            : NAM_PAIR_CLOBBER);
     } else {
         __asm__ volatile (
             "vldmia %[w], {s0-s17}\n\t"
             NAM_PAIR_ASM("vldmia %[z], {s24-s26}\n\t")
             : NAM_PAIR_RW : [w] "r"(w) : NAM_PAIR_CLOBBER);
     }
+#ifdef AMPERO_NAM_FAST_DATA
+#undef NAM_PAIR_FULL
+#endif
 #undef NAM_PAIR_ASM
+#undef NAM_PAIR_ONE
 #undef NAM_PAIR_RW
 #undef NAM_PAIR_CLOBBER
 #else
@@ -200,12 +243,30 @@ static inline void pair(float *restrict z, const float *x, const float *y,
 
 static inline void single(float *restrict z, const float *x, const float *w, unsigned n)
 {
+#if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__ARM_FEATURE_FMA) && defined(__ARM_FP) && (__ARM_FP & 4) && defined(__GNUC__) && !defined(AMPERO_NAM_PORTABLE_PAIR)
+    if (!n) return;
+    __asm__ volatile (
+        "vldmia %[w], {s0-s8}\n\t"
+        "1:\n\t"
+        "vldmia %[x]!, {s9-s11}\n\t"
+        "vldmia %[z], {s12-s14}\n\t"
+        "vfma.f32 s12,s0,s9\n\t" "vfma.f32 s13,s3,s9\n\t" "vfma.f32 s14,s6,s9\n\t"
+        "vfma.f32 s12,s1,s10\n\t" "vfma.f32 s13,s4,s10\n\t" "vfma.f32 s14,s7,s10\n\t"
+        "vfma.f32 s12,s2,s11\n\t" "vfma.f32 s13,s5,s11\n\t" "vfma.f32 s14,s8,s11\n\t"
+        "vstmia %[z]!, {s12-s14}\n\t"
+        "subs %[n],%[n],#1\n\t" "bne 1b"
+        : [x] "+&r"(x), [z] "+&r"(z), [n] "+&r"(n)
+        : [w] "r"(w)
+        : "cc","memory","s0","s1","s2","s3","s4","s5","s6","s7","s8",
+          "s9","s10","s11","s12","s13","s14");
+#else
     for (unsigned f=0; f<n; ++f,z+=3,x+=3)
         for (unsigned o=0;o<3;++o) {
             float v=z[o];
             v+=w[3*o]*x[0]; v+=w[3*o+1]*x[1]; v+=w[3*o+2]*x[2];
             z[o]=v;
         }
+#endif
 }
 
 #ifdef AMPERO_NAM_FAST_DATA
@@ -225,9 +286,57 @@ static inline void post_layer(const float *conv, const float *condition, float *
 #if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__ARM_FEATURE_FMA) && defined(__ARM_FP) && (__ARM_FP & 4) && defined(__GNUC__) && !defined(AMPERO_NAM_PORTABLE_POST)
     if (!n) return;
     static const float slope=.01f;
+    /* Opt-in: combine residual bias and FIR accumulators with the input
+       residual. FMA order within a dot product is unchanged, but moving
+       the original residual to the start changes rounding. */
+#if defined(AMPERO_NAM_RESIDUAL_FMA)
+#define NAM_RESIDUAL_START \
+        "vadd.f32 s22,s22,s12\n\t" "vadd.f32 s23,s23,s13\n\t" "vadd.f32 s24,s24,s14\n\t"
+#define NAM_RESIDUAL_DEST0 "s22"
+#define NAM_RESIDUAL_DEST1 "s23"
+#define NAM_RESIDUAL_DEST2 "s24"
+#define NAM_RESIDUAL_END
+#else
+#define NAM_RESIDUAL_START \
+        "vmov.f32 s25,s12\n\t" "vmov.f32 s26,s13\n\t" "vmov.f32 s27,s14\n\t"
+#define NAM_RESIDUAL_DEST0 "s25"
+#define NAM_RESIDUAL_DEST1 "s26"
+#define NAM_RESIDUAL_DEST2 "s27"
+#define NAM_RESIDUAL_END \
+        "vadd.f32 s22,s22,s25\n\t" "vadd.f32 s23,s23,s26\n\t" "vadd.f32 s24,s24,s27\n\t"
+#endif
     __asm__ volatile (
         "vldmia %[w], {s0-s14}\n\t"
         "vldr s28, %[slope]\n\t"
+        "lsrs %[n],%[n],#1\n\t"
+        "bcc 1f\n\t"
+        "vldmia %[conv]!, {s16-s18}\n\t"
+        "vldmia %[x]!, {s15}\n\t"
+        "vldmia %[sum], {s19-s21}\n\t"
+        "vldmia %[r], {s22-s24}\n\t"
+        "vfma.f32 s16,s0,s15\n\t"
+        "vfma.f32 s17,s1,s15\n\t"
+        "vfma.f32 s18,s2,s15\n\t"
+        "vcmp.f32 s16,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s16,s16,s28\n\t"
+        "vcmp.f32 s17,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s17,s17,s28\n\t"
+        "vcmp.f32 s18,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s18,s18,s28\n\t"
+        "vadd.f32 s19,s19,s16\n\t"
+        "vadd.f32 s20,s20,s17\n\t"
+        "vadd.f32 s21,s21,s18\n\t"
+        "vstmia %[sum]!, {s19-s21}\n\t"
+        NAM_RESIDUAL_START
+        "vfma.f32 " NAM_RESIDUAL_DEST0 ",s3,s16\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST1 ",s6,s16\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST2 ",s9,s16\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST0 ",s4,s17\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST1 ",s7,s17\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST2 ",s10,s17\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST0 ",s5,s18\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST1 ",s8,s18\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST2 ",s11,s18\n\t"
+        NAM_RESIDUAL_END
+        "vstmia %[r]!, {s22-s24}\n\t"
+        "cmp %[n],#0\n\t" "beq 2f\n\t"
         "1:\n\t"
         "vldmia %[conv]!, {s16-s18}\n\t"
         "vldmia %[x]!, {s15}\n\t"
@@ -243,28 +352,56 @@ static inline void post_layer(const float *conv, const float *condition, float *
         "vadd.f32 s20,s20,s17\n\t"
         "vadd.f32 s21,s21,s18\n\t"
         "vstmia %[sum]!, {s19-s21}\n\t"
-        "vmov.f32 s25,s12\n\t"
-        "vmov.f32 s26,s13\n\t"
-        "vmov.f32 s27,s14\n\t"
-        "vfma.f32 s25,s3,s16\n\t"
-        "vfma.f32 s26,s6,s16\n\t"
-        "vfma.f32 s27,s9,s16\n\t"
-        "vfma.f32 s25,s4,s17\n\t"
-        "vfma.f32 s26,s7,s17\n\t"
-        "vfma.f32 s27,s10,s17\n\t"
-        "vfma.f32 s25,s5,s18\n\t"
-        "vfma.f32 s26,s8,s18\n\t"
-        "vfma.f32 s27,s11,s18\n\t"
-        "vadd.f32 s22,s22,s25\n\t"
-        "vadd.f32 s23,s23,s26\n\t"
-        "vadd.f32 s24,s24,s27\n\t"
+        NAM_RESIDUAL_START
+        "vfma.f32 " NAM_RESIDUAL_DEST0 ",s3,s16\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST1 ",s6,s16\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST2 ",s9,s16\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST0 ",s4,s17\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST1 ",s7,s17\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST2 ",s10,s17\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST0 ",s5,s18\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST1 ",s8,s18\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST2 ",s11,s18\n\t"
+        NAM_RESIDUAL_END
         "vstmia %[r]!, {s22-s24}\n\t"
-        "subs %[n],%[n],#1\n\t" "bne 1b"
+        "vldmia %[conv]!, {s16-s18}\n\t"
+        "vldmia %[x]!, {s15}\n\t"
+        "vldmia %[sum], {s19-s21}\n\t"
+        "vldmia %[r], {s22-s24}\n\t"
+        "vfma.f32 s16,s0,s15\n\t"
+        "vfma.f32 s17,s1,s15\n\t"
+        "vfma.f32 s18,s2,s15\n\t"
+        "vcmp.f32 s16,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s16,s16,s28\n\t"
+        "vcmp.f32 s17,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s17,s17,s28\n\t"
+        "vcmp.f32 s18,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s18,s18,s28\n\t"
+        "vadd.f32 s19,s19,s16\n\t"
+        "vadd.f32 s20,s20,s17\n\t"
+        "vadd.f32 s21,s21,s18\n\t"
+        "vstmia %[sum]!, {s19-s21}\n\t"
+        NAM_RESIDUAL_START
+        "vfma.f32 " NAM_RESIDUAL_DEST0 ",s3,s16\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST1 ",s6,s16\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST2 ",s9,s16\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST0 ",s4,s17\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST1 ",s7,s17\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST2 ",s10,s17\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST0 ",s5,s18\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST1 ",s8,s18\n\t"
+        "vfma.f32 " NAM_RESIDUAL_DEST2 ",s11,s18\n\t"
+        NAM_RESIDUAL_END
+        "vstmia %[r]!, {s22-s24}\n\t"
+        "subs %[n],%[n],#1\n\t" "bne 1b\n\t"
+        "2:\n\t"
         : [x] "+&r"(condition), [conv] "+&r"(conv), [sum] "+&r"(sum), [r] "+&r"(residual), [n] "+&r"(n)
         : [w] "r"(mix), [slope] "m"(slope)
         : "cc", "memory",
           "s0","s1","s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","s12","s13","s14",
           "s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s28");
+#undef NAM_RESIDUAL_START
+#undef NAM_RESIDUAL_DEST0
+#undef NAM_RESIDUAL_DEST1
+#undef NAM_RESIDUAL_DEST2
+#undef NAM_RESIDUAL_END
 #else
     const float *one=mix+3, *res=one+9;
     /* Hoist weights and interleave three independent residual FMAs. */
@@ -298,26 +435,26 @@ static inline float head_fir(const float *w, const float *h0, const float *h1,
     float y0=w[48], y1=0.f, y2=0.f;
 #if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__ARM_FEATURE_FMA) && defined(__ARM_FP) && (__ARM_FP & 4) && defined(__GNUC__) && !defined(AMPERO_NAM_PORTABLE_HEAD)
     const float *w0=w, *w1=w+16, *w2=w+32;
-    unsigned groups=4; /* 16 coefficients, four at a time. */
-    __asm__ volatile (
-        "1:\n\t"
-        "vldmia %[w0]!, {s0-s3}\n\t"
-        "vldmia %[h0]!, {s4-s7}\n\t"
-        "vldmia %[w1]!, {s8-s11}\n\t"
-        "vldmia %[h1]!, {s12-s15}\n\t"
-        "vldmia %[w2]!, {s16-s19}\n\t"
-        "vldmia %[h2]!, {s20-s23}\n\t"
-        "vfma.f32 %[y0],s0,s4\n\t" "vfma.f32 %[y1],s8,s12\n\t" "vfma.f32 %[y2],s16,s20\n\t"
-        "vfma.f32 %[y0],s1,s5\n\t" "vfma.f32 %[y1],s9,s13\n\t" "vfma.f32 %[y2],s17,s21\n\t"
-        "vfma.f32 %[y0],s2,s6\n\t" "vfma.f32 %[y1],s10,s14\n\t" "vfma.f32 %[y2],s18,s22\n\t"
+#define FIR_FOUR \
+        "vldmia %[w0]!, {s0-s3}\n\t" \
+        "vldmia %[h0]!, {s4-s7}\n\t" \
+        "vldmia %[w1]!, {s8-s11}\n\t" \
+        "vldmia %[h1]!, {s12-s15}\n\t" \
+        "vldmia %[w2]!, {s16-s19}\n\t" \
+        "vldmia %[h2]!, {s20-s23}\n\t" \
+        "vfma.f32 %[y0],s0,s4\n\t" "vfma.f32 %[y1],s8,s12\n\t" "vfma.f32 %[y2],s16,s20\n\t" \
+        "vfma.f32 %[y0],s1,s5\n\t" "vfma.f32 %[y1],s9,s13\n\t" "vfma.f32 %[y2],s17,s21\n\t" \
+        "vfma.f32 %[y0],s2,s6\n\t" "vfma.f32 %[y1],s10,s14\n\t" "vfma.f32 %[y2],s18,s22\n\t" \
         "vfma.f32 %[y0],s3,s7\n\t" "vfma.f32 %[y1],s11,s15\n\t" "vfma.f32 %[y2],s19,s23\n\t"
-        "subs %[n],%[n],#1\n\t" "bne 1b"
+    __asm__ volatile (
+        FIR_FOUR FIR_FOUR FIR_FOUR FIR_FOUR
         : [w0] "+&r"(w0), [w1] "+&r"(w1), [w2] "+&r"(w2),
-          [h0] "+&r"(h0), [h1] "+&r"(h1), [h2] "+&r"(h2), [n] "+&r"(groups),
+          [h0] "+&r"(h0), [h1] "+&r"(h1), [h2] "+&r"(h2),
           [y0] "+&t"(y0), [y1] "+&t"(y1), [y2] "+&t"(y2)
         :
         : "cc", "memory", "s0","s1","s2","s3","s4","s5","s6","s7","s8","s9","s10","s11",
                            "s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23");
+#undef FIR_FOUR
 #else
     for(unsigned k=0;k<16;++k) {
         y0+=w[k]*h0[k];
@@ -328,18 +465,27 @@ static inline float head_fir(const float *w, const float *h0, const float *h1,
     return ((y0+y1)+y2)*w[49];
 }
 
-/* Ring updates always copy a word-aligned whole number of 3ch frames. */
+/* Four frames per inner branch, followed by a scalar tail. Both spans
+ * are whole/aligned 3ch frames and never overlap. */
 static inline void copy_frames(float *restrict d, const float *restrict src, unsigned n)
 {
 #if defined(__ARM_ARCH_7EM__) && defined(__thumb2__) && defined(__GNUC__) && !defined(AMPERO_NAM_PORTABLE_RING)
     if (!n) return;
-    __asm__ volatile (
-        "1:\n\t"
-        "ldmia %[src]!, {r4-r6}\n\t"
-        "stmia %[dst]!, {r4-r6}\n\t"
-        "subs %[n],%[n],#1\n\t" "bne 1b"
-        : [dst] "+&r"(d), [src] "+&r"(src), [n] "+&r"(n)
-        : : "cc", "memory", "r4", "r5", "r6");
+    unsigned packets=n/4,tail=n%4;
+    if (packets) {
+        __asm__ volatile (
+            "1:\n\t"
+            "ldmia %[src]!, {r4-r9}\n\t"
+            "stmia %[dst]!, {r4-r9}\n\t"
+            "ldmia %[src]!, {r4-r9}\n\t"
+            "stmia %[dst]!, {r4-r9}\n\t"
+            "subs %[n],%[n],#1\n\t" "bne 1b"
+            : [dst] "+&r"(d), [src] "+&r"(src), [n] "+&r"(packets)
+            : : "cc", "memory", "r4", "r5", "r6", "r7", "r8", "r9");
+    }
+    while(tail--) {
+        *d++=*src++;*d++=*src++;*d++=*src++;
+    }
 #else
     memcpy(d,src,3*n*sizeof(float));
 #endif

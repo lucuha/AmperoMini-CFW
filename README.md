@@ -15,10 +15,10 @@ Install Python 3.12, Arm GNU Toolchain **14.3.Rel1** (with newlib) and LLVM **19
 
 ```sh
 python Tools/import_official_inputs.py "/path/to/extracted/official/source"
-python Tools/build_firmware.py --tuned-build --chlorine-preview --nam-bank --build-dir build/cfw
+python Tools/build_firmware.py --tuned-build --chlorine-preview --nam-bank --audio-profile --build-dir build/cfw
 ```
 
-The result is `build/cfw/Ampero_Mini_USB.bin`. The build never writes to your pedal. Back up presets and IRs and verify that you have a recovery method first. Do not assume preset compatibility between this build and any other custom build. This release configuration has been built and checked in software, not tested on physical hardware.
+The result is `build/cfw/Ampero_Mini_USB.bin`. The build never writes to your pedal. Back up presets and IRs and verify that you have a recovery method first. Do not assume preset compatibility between this build and any other custom build. The tuned build uses the DSP cycle counter to let audio finish before it runs small CHR Denoise Learn tasks. Re-Learn keeps the existing profile active until the new one is ready; if it cannot finish in time, it keeps the previous profile. The public build is checked in software; the corresponding optimization was also tested on an Ampero Mini in a separate development build.
 
 ## Controls and PC tools
 

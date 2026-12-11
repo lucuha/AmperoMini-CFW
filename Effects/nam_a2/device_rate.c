@@ -31,9 +31,10 @@ static inline float convolve(const float *history, unsigned pos, unsigned ring, 
      * backwards in groups of eight, but retain the reference FMA order. */
     _Static_assert(NAM_SRC_TAPS == 32, "SRC kernel assumes 32 taps");
     const float *last=first+NAM_SRC_TAPS;
-    unsigned groups=4;
+    /* Fixed 32-tap kernel: remove the inner loop without changing the
+     * order of the four coefficient/history loads or any fused additions. */
     __asm__ volatile (
-        "1:\n\t"
+        ".rept 4\n\t"
         "vldmia %[c]!, {s0-s7}\n\t"
         "vldmdb %[h]!, {s8-s15}\n\t"
         "vfma.f32 %[r],s0,s15\n\t"
@@ -44,11 +45,11 @@ static inline float convolve(const float *history, unsigned pos, unsigned ring, 
         "vfma.f32 %[r],s5,s10\n\t"
         "vfma.f32 %[r],s6,s9\n\t"
         "vfma.f32 %[r],s7,s8\n\t"
-        "subs %[n],%[n],#1\n\t" "bne 1b"
-        : [c] "+&r"(coeffs), [h] "+&r"(last), [n] "+&r"(groups), [r] "+&t"(result)
+        ".endr\n\t"
+        : [c] "+&r"(coeffs), [h] "+&r"(last), [r] "+&t"(result)
         :
-        : "cc", "memory","s0","s1","s2","s3","s4","s5","s6","s7",
-                         "s8","s9","s10","s11","s12","s13","s14","s15");
+        : "memory","s0","s1","s2","s3","s4","s5","s6","s7",
+                    "s8","s9","s10","s11","s12","s13","s14","s15");
 #else
     for (unsigned i = 0; i < NAM_SRC_TAPS; ++i)
         result += coeffs[i] * first[NAM_SRC_TAPS - 1u - i];
@@ -119,29 +120,43 @@ void nam_a2_device_stereo(NamA2Device *s,float *samples,unsigned frames)
         float model_in[MODEL_CAPACITY],model_out[MODEL_CAPACITY];
         uint8_t counts[CHUNK];
         unsigned size=frames>CHUNK?CHUNK:frames, count=0;
+        unsigned ip=s->in_pos,up=s->up_phase;
+        /* next_in starts at zero after reset and the scalar tick also ends
+         * with zero; each device sample then emits exactly one or two
+         * model samples. With phase < 13, the first +147 does not carry
+         * past 160, and the second advances to phase +134. Otherwise the
+         * first carries and the next phase is phase -13. */
         for(unsigned i=0;i<size;++i) {
             float input=0.5f*(samples[2*i]+samples[2*i+1]);
-            s->in_pos=push(s->input,s->in_pos,NAM_SRC_INPUT_RING,input);
-            unsigned begin=count;
-            while(!s->next_in) {
-                model_in[count++]=convolve(s->input,s->in_pos,NAM_SRC_INPUT_RING,nam_src_up[s->up_phase]);
-                advance_up(s);
+            ip=push(s->input,ip,NAM_SRC_INPUT_RING,input);
+            model_in[count++]=convolve(s->input,ip,NAM_SRC_INPUT_RING,nam_src_up[up]);
+            if(up<13u) {
+                model_in[count++]=convolve(s->input,ip,NAM_SRC_INPUT_RING,nam_src_up[up+147u]);
+                up+=134u;
+                counts[i]=2;
+            } else {
+                up-=13u;
+                counts[i]=1;
             }
-            counts[i]=(uint8_t)(count-begin);
-            --s->next_in;
         }
+        s->in_pos=ip;s->up_phase=up;s->next_in=0;
         nam_a2_process(&s->model,model_in,model_out,count);
         count=0;
+        unsigned op=s->out_pos,down=s->down_phase;
         for(unsigned i=0;i<size;++i) {
             for(unsigned j=0;j<counts[i];++j)
-                s->out_pos=push(s->output,s->out_pos,NAM_SRC_OUTPUT_RING,model_out[count++]);
-            unsigned ahead=1u+(s->down_phase>134u);
-            float y=convolve(s->output,s->out_pos-ahead,NAM_SRC_OUTPUT_RING,nam_src_down[s->down_phase]);
-            s->down_phase+=13;
-            if(s->down_phase>=147)s->down_phase-=147;
-            y=fmaxf(-2.f,fminf(2.f,y));
+                op=push(s->output,op,NAM_SRC_OUTPUT_RING,model_out[count++]);
+            unsigned ahead = 1u+(down>134u);
+            float y=convolve(s->output,op-ahead,NAM_SRC_OUTPUT_RING,nam_src_down[down]);
+            down+=13;
+            if(down>=147)down-=147;
+            /* Match fminf(2,y) then fmaxf(-2,y), including NaN,
+             * infinities and either sign of zero after the first bound. */
+            y=y<2.f?y:2.f;
+            y=y>-2.f?y:-2.f;
             samples[2*i]=samples[2*i+1]=y;
         }
+        s->out_pos=op;s->down_phase=down;
         samples+=2*size;
         frames-=size;
     }

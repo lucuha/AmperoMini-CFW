@@ -4,6 +4,7 @@
  */
 
 #include "app.h"
+#include "audio_profile.h"
 #ifdef AMPERO_FLEX_CHAIN
 #include "flexible_runtime.h"
 #ifdef AMPERO_NAM_BANK
@@ -111,6 +112,20 @@ void MIDI_write_data(uint32_t addr, __IO uint8_t *rec_data, __IO uint8_t *send_d
             break;
         case FLEX_WIRE_USAGE:
             flex_dsp_usage(send_data + count);
+            break;
+        case FLEX_WIRE_TRIP:
+#ifdef AMPERO_AUDIO_PROFILE
+            _Static_assert(FLEX_TRIP_TIMING_PAYLOAD <= MIDI_BUFF_MAX - MIDI_HEAD_SIZE - MIDI_TAIL_SIZE,
+                           "Trip reply does not fit in SPI payload");
+            audio_trip_reply(send_data + count);
+#endif
+            break;
+        case FLEX_WIRE_LEARN_WINDOW:
+#ifdef AMPERO_AUDIO_PROFILE
+            _Static_assert(FLEX_LEARN_WINDOW_PAYLOAD <= MIDI_BUFF_MAX - MIDI_HEAD_SIZE - MIDI_TAIL_SIZE,
+                           "Learn window reply does not fit in SPI payload");
+            audio_learn_reply(send_data + count);
+#endif
             break;
         case FLEX_WIRE_LEARN_STATUS:
             flex_dsp_learn_status(send_data + count);
@@ -459,7 +474,9 @@ void MIDI_write_data(uint32_t addr, __IO uint8_t *rec_data, __IO uint8_t *send_d
             send_data[count++] = (uint8_t)((_param.usb_audio_rec_select[1] >> 8) & 0x0000000f);
             send_data[count++] = (uint8_t)((_param.usb_audio_rec_select[1] >> 12) & 0x0000000f);
             break;
-        case ADDR_GET_AUDIO_PROCESS_TIME:
+        case ADDR_GET_AUDIO_PROCESS_TIME: {
+            uint8_t meter[3];
+            audio_meter_read(meter);
             send_data[count++] = (uint8_t)(_param.audio_process_time & 0x0000000f);
             send_data[count++] = (uint8_t)((_param.audio_process_time>> 4) & 0x0000000f);
             send_data[count++] = (uint8_t)((_param.audio_process_time>> 8) & 0x0000000f);
@@ -468,13 +485,14 @@ void MIDI_write_data(uint32_t addr, __IO uint8_t *rec_data, __IO uint8_t *send_d
             send_data[count++] = (uint8_t)((_param.audio_process_time>> 20) & 0x0000000f);
             send_data[count++] = (uint8_t)((_param.audio_process_time>> 24) & 0x0000000f);
             send_data[count++] = (uint8_t)((_param.audio_process_time>> 28) & 0x0000000f);
-            send_data[count++] = (uint8_t)(_param.gainDetector[0] & 0x0000000f);
-            send_data[count++] = (uint8_t)((_param.gainDetector[0] >> 4) & 0x0000000f);
-            send_data[count++] = (uint8_t)(_param.gainDetector[1] & 0x0000000f);
-            send_data[count++] = (uint8_t)((_param.gainDetector[1] >> 4) & 0x0000000f);
-            send_data[count++] = (uint8_t)(_param.gainDetector[2] & 0x0000000f);
-            send_data[count++] = (uint8_t)((_param.gainDetector[2] >> 4) & 0x0000000f);
+            send_data[count++] = (uint8_t)(meter[0] & 0x0000000f);
+            send_data[count++] = (uint8_t)((meter[0] >> 4) & 0x0000000f);
+            send_data[count++] = (uint8_t)(meter[1] & 0x0000000f);
+            send_data[count++] = (uint8_t)((meter[1] >> 4) & 0x0000000f);
+            send_data[count++] = (uint8_t)(meter[2] & 0x0000000f);
+            send_data[count++] = (uint8_t)((meter[2] >> 4) & 0x0000000f);
             break;
+        }
         case ADDR_GET_INPUT_GAIN:
             send_data[count++] = (uint8_t)(_param.input_gain_db & 0x0000000f);
             send_data[count++] = (uint8_t)((_param.input_gain_db>> 4) & 0x0000000f);
@@ -714,7 +732,7 @@ void MIDI_parse(void)
 	}
 
 #ifdef AMPERO_FLEX_CHAIN
-    if (addr != FLEX_WIRE_STATUS && addr != FLEX_WIRE_USAGE && addr != FLEX_WIRE_LEARN_STATUS && addr != FLEX_WIRE_CACHE_QUERY && ack)
+    if (addr != FLEX_WIRE_STATUS && addr != FLEX_WIRE_USAGE && addr != FLEX_WIRE_TRIP && addr != FLEX_WIRE_LEARN_WINDOW && addr != FLEX_WIRE_LEARN_STATUS && addr != FLEX_WIRE_CACHE_QUERY && ack)
 #endif
         MIDI_write_msg(addr, &MIDI_rec.buff[MIDI_HEAD_SIZE], size); 
     return;

@@ -39,6 +39,8 @@ static WM_HWIN hWinGlobalWork;
 #define ID_TEXT_7 (GUI_ID_USER + 0x17)
 #define ID_TEXT_8 (GUI_ID_USER + 0x18)
 #define ID_TEXT_USAGE (GUI_ID_USER + 0x19)
+#define ID_TEXT_TRIP (GUI_ID_USER + 0x1a)
+#define ID_TEXT_LEARN (GUI_ID_USER + 0x1b)
 
 #define MY_MESSAGE_1 (WM_USER + 0)
 #define MY_MESSAGE_2 (WM_USER + 1)
@@ -107,7 +109,11 @@ static const GUI_WIDGET_CREATE_INFO _aDialogCreate[] =
 
 	{BUTTON_CreateIndirect, "<", ID_BUTTON_11, 11, 369, 86, 106, 0, 0x0, 0},
 	{BUTTON_CreateIndirect, ">", ID_BUTTON_12, 703, 369, 86, 106, 0, 0x0, 0},
-	{BUTTON_CreateIndirect, "Button", ID_BUTTON_13, 108, 437, 22, 20, 0, 0x0, 0},
+#ifdef AMPERO_FLEX_CHAIN
+    {BUTTON_CreateIndirect, "Button", ID_BUTTON_13, 108, 452, 22, 20, 0, 0x0, 0},
+#else
+    {BUTTON_CreateIndirect, "Button", ID_BUTTON_13, 108, 437, 22, 20, 0, 0x0, 0},
+#endif
 
 	{TEXT_CreateIndirect, "GLOBAL", ID_TEXT_0, 323, 30, 154, 22, 0, 0x64, 0},
 	{TEXT_CreateIndirect, "Text", ID_TEXT_1, 98, 370, 200, 50, 0, 0x64, 0},
@@ -117,9 +123,11 @@ static const GUI_WIDGET_CREATE_INFO _aDialogCreate[] =
 	{PROGBAR_CreateIndirect, "", ID_PROGBAR_1, 310, 420, 180, 50, 0, 0x0, 0},
 	{PROGBAR_CreateIndirect, "", ID_PROGBAR_2, 512, 420, 180, 50, 0, 0x0, 0},
 #ifdef AMPERO_FLEX_CHAIN
-    {TEXT_CreateIndirect, " ", ID_TEXT_7, 108, 369, 580, 34, 0, 0x0, 0},
-    {TEXT_CreateIndirect, " ", ID_TEXT_USAGE, 108, 403, 584, 27, 0, 0x0, 0},
-    {TEXT_CreateIndirect, " ", ID_TEXT_8, 130, 430, 570, 45, 0, 0x0, 0},
+    {TEXT_CreateIndirect, " ", ID_TEXT_7, 108, 369, 580, 30, 0, 0x0, 0},
+    {TEXT_CreateIndirect, " ", ID_TEXT_USAGE, 108, 399, 584, 16, 0, 0x0, 0},
+    {TEXT_CreateIndirect, " ", ID_TEXT_TRIP, 108, 415, 584, 16, 0, 0x0, 0},
+    {TEXT_CreateIndirect, " ", ID_TEXT_LEARN, 108, 431, 584, 16, 0, 0x0, 0},
+    {TEXT_CreateIndirect, " ", ID_TEXT_8, 130, 447, 570, 30, 0, 0x0, 0},
 #else
     {TEXT_CreateIndirect, " ", ID_TEXT_7, 108, 369, 502, 51, 0, 0x0, 0},
 	{TEXT_CreateIndirect, " ", ID_TEXT_8, 130, 420, 570, 55, 0, 0x0, 0},
@@ -757,7 +765,15 @@ static void _cbDialog(WM_MESSAGE * pMsg)
 #ifdef AMPERO_FLEX_CHAIN
         hItem = WM_GetDialogItem(pMsg->hWin, ID_TEXT_USAGE);
         TEXT_SetTextAlign(hItem, GUI_TA_LEFT | GUI_TA_VCENTER);
-        TEXT_SetFont(hItem, GUI_FONT_20_ASCII);
+        TEXT_SetFont(hItem, GUI_FONT_16_ASCII);
+        WM_HideWindow(hItem);
+        hItem = WM_GetDialogItem(pMsg->hWin, ID_TEXT_TRIP);
+        TEXT_SetTextAlign(hItem, GUI_TA_LEFT | GUI_TA_VCENTER);
+        TEXT_SetFont(hItem, GUI_FONT_16_ASCII);
+        WM_HideWindow(hItem);
+        hItem = WM_GetDialogItem(pMsg->hWin, ID_TEXT_LEARN);
+        TEXT_SetTextAlign(hItem, GUI_TA_LEFT | GUI_TA_VCENTER);
+        TEXT_SetFont(hItem, GUI_FONT_16_ASCII);
         WM_HideWindow(hItem);
 #endif
         char str[120];
@@ -1115,44 +1131,123 @@ static void UsagePercent(char text[5], uint8_t percent)
     else snprintf(text, 5, "%u%%", (unsigned)percent);
 }
 
+static unsigned UsageKCycles(uint32_t cycles)
+{
+    return (unsigned)(cycles / 1000u + (cycles % 1000u >= 500u));
+}
+
 static void GlobalUsageRefresh(void)
 {
     static uint32_t last_poll;
     static FlexUsage last_usage;
-    static uint8_t available;
+    static uint8_t last_trip_available;
+    static FlexTripTiming last_trip;
+    static FlexLearnWindow last_window;
+    static uint8_t last_window_available;
     const uint8_t entered = GlobalMainSelIndex_pre != ABOUT_INDEX;
     if (GlobalMainSelIndex != ABOUT_INDEX) {
-        if (!entered)
+        if (!entered) {
             WM_HideWindow(WM_GetDialogItem(hWinGlobalWork, ID_TEXT_USAGE));
+            WM_HideWindow(WM_GetDialogItem(hWinGlobalWork, ID_TEXT_TRIP));
+            WM_HideWindow(WM_GetDialogItem(hWinGlobalWork, ID_TEXT_LEARN));
+        }
         return;
     }
     uint32_t now = GetSysTime();
-    if (!entered && (!available || now - last_poll < 1000u)) return;
+    if (!entered && now - last_poll < 1000u) return;
     last_poll = now;
 
     const uint8_t na = FLEX_USAGE_UNAVAILABLE;
     FlexUsage usage = {.audio=na, .code=na, .state=na, .history=na};
-    available = ADSP_FlexUsage(&usage);
+    const uint8_t available = ADSP_FlexUsage(&usage);
+    FlexTripTiming timing = {0};
+    uint8_t have_trip = 0;
+    if (available && usage.trip_timing && usage.trip) {
+        if (last_trip_available && usage.trip == last_usage.trip &&
+            usage.trip_generation == last_usage.trip_generation) {
+            timing = last_trip;
+            have_trip = 1;
+        } else
+            have_trip = ADSP_FlexTripTiming(usage.trip, usage.trip_generation, &timing);
+    }
+    FlexLearnWindow window = {0};
+    const uint8_t have_window = available && usage.learn_window && ADSP_FlexLearnWindow(&window);
     if (!entered && usage.audio==last_usage.audio && usage.code==last_usage.code &&
         usage.state==last_usage.state && usage.history==last_usage.history &&
         usage.diagnostics==last_usage.diagnostics && usage.load==last_usage.load &&
-        usage.nam==last_usage.nam && usage.other==last_usage.other) return;
+        usage.nam==last_usage.nam && usage.other==last_usage.other && usage.trip==last_usage.trip &&
+        usage.trip_timing==last_usage.trip_timing && usage.trip_generation==last_usage.trip_generation &&
+        have_trip==last_trip_available && have_window==last_window_available &&
+        (!have_window || (window.state==last_window.state && window.slot==last_window.slot &&
+                           window.peak==last_window.peak && window.period==last_window.period &&
+                           window.blocks==last_window.blocks && window.busy==last_window.busy &&
+                           window.trip_at==last_window.trip_at && window.learned_at==last_window.learned_at)))
+        return;
     last_usage = usage;
+    last_trip_available = have_trip;
+    last_trip = timing;
+    last_window_available = have_window;
+    last_window = window;
     char cpu[5], code[5], state[5], history[5], line[90];
     UsagePercent(cpu, usage.audio);
     UsagePercent(code, usage.code);
     UsagePercent(state, usage.state);
     UsagePercent(history, usage.history);
-    if (usage.diagnostics)
-        snprintf(line, sizeof line, "DSP %s  Miss: Load %u / NAM %u / Other %u",
-                 cpu, (unsigned)usage.load, (unsigned)usage.nam, (unsigned)usage.other);
-    else
+    if (usage.diagnostics) {
+        static const char *const trip_names[] = {"-", "Other", "Load", "NAM", "Denoise", "Msg", "Pre", "Post", "Capture"};
+        snprintf(line, sizeof line, "DSP %s  Miss: %u/%u/%u  Trip: %s",
+                 cpu, (unsigned)usage.load, (unsigned)usage.nam, (unsigned)usage.other,
+                 trip_names[usage.trip <= FLEX_TRIP_CAPTURE ? usage.trip : FLEX_TRIP_NONE]);
+    } else
         snprintf(line, sizeof line, "DSP %s   Chain RAM: Code %s / State %s / Delay %s",
                  cpu, code, state, history);
     WM_HWIN item = WM_GetDialogItem(hWinGlobalWork, ID_TEXT_USAGE);
     TEXT_SetTextColor(item, SetUserColor(COLOR_TEXT_LIGHT));
     TEXT_SetText(item, line);
     if (entered) WM_ShowWindow(item);
+    item = WM_GetDialogItem(hWinGlobalWork, ID_TEXT_TRIP);
+    if (have_trip) {
+        snprintf(line, sizeof line, "kcy  W%u N%u D%u P%u O%u X%u  T%u/%u",
+                 UsageKCycles(timing.cycles[FLEX_TIME_WAIT]),
+                 UsageKCycles(timing.cycles[FLEX_TIME_NAM]),
+                 UsageKCycles(timing.cycles[FLEX_TIME_DEN]),
+                 UsageKCycles(timing.cycles[FLEX_TIME_POST]),
+                 UsageKCycles(timing.cycles[FLEX_TIME_OUT]),
+                 UsageKCycles(timing.cycles[FLEX_TIME_OTHER]),
+                 UsageKCycles(timing.cycles[FLEX_TIME_TOTAL]),
+                 UsageKCycles(timing.period));
+        TEXT_SetTextColor(item, SetUserColor(COLOR_TEXT_LIGHT));
+        const GUI_FONT *saved_font = GUI_GetFont();
+        GUI_SetFont(GUI_FONT_16_ASCII);
+        TEXT_SetFont(item, GUI_GetStringDistX(line) <= 584 ? GUI_FONT_16_ASCII : GUI_FONT_13_ASCII);
+        GUI_SetFont(saved_font);
+        TEXT_SetText(item, line);
+        WM_ShowWindow(item);
+    } else {
+        WM_HideWindow(item);
+    }
+    item = WM_GetDialogItem(hWinGlobalWork, ID_TEXT_LEARN);
+    if (have_window && window.state != FLEX_LEARN_IDLE) {
+        static const char *const states[] = {"-", "Run", "Tail", "OK", "Trip", "Stop"};
+        char done[13], trip[13];
+        if (window.learned_at) snprintf(done, sizeof done, "%lu", (unsigned long)window.learned_at);
+        else strcpy(done, "-");
+        if (window.trip_at) snprintf(trip, sizeof trip, "%lu", (unsigned long)window.trip_at);
+        else strcpy(trip, "-");
+        snprintf(line, sizeof line, "L%u %s  Pk %u/%u kcy  B%lu  Busy%lu  Done%s  Trip%s",
+                 window.slot + 1u, states[window.state], UsageKCycles(window.peak),
+                 UsageKCycles(window.period), (unsigned long)window.blocks,
+                 (unsigned long)window.busy, done, trip);
+        TEXT_SetTextColor(item, SetUserColor(COLOR_TEXT_LIGHT));
+        const GUI_FONT *saved_font = GUI_GetFont();
+        GUI_SetFont(GUI_FONT_16_ASCII);
+        TEXT_SetFont(item, GUI_GetStringDistX(line) <= 584 ? GUI_FONT_16_ASCII : GUI_FONT_13_ASCII);
+        GUI_SetFont(saved_font);
+        TEXT_SetText(item, line);
+        WM_ShowWindow(item);
+    } else {
+        WM_HideWindow(item);
+    }
 }
 #endif
 

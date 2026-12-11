@@ -4,6 +4,7 @@ The output is not consumed by the standard firmware build. CAB and SoundClone
 have no relocatable catalog entries and remain on their legacy paths.
 """
 import argparse
+import os
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -29,7 +30,7 @@ AUDITED_STATE_EXTENTS = {
 AUDITED_HISTORY_EXTENTS = {"chr_chorus": 0, "chr_delay": 132302, "chr_compressor": 0, "chr_reverb": 72400,
                            "chr_overdrive": 0, "chr_distortion": 0, "chr_fuzz": 0,
                            "chr_record_sim": 16384, "chr_cloud": 152288, "chr_cloud_lite": 94240, "chr_nimbus": 95528,
-                           "chr_pitch_shift": 32832, "chr_bass_hold": 0, "chr_pumpcomp": 0, "chr_ott": 0, "chr_shimmer": 109712, "chr_denoise": 70268,
+                           "chr_pitch_shift": 32832, "chr_bass_hold": 0, "chr_pumpcomp": 0, "chr_ott": 0, "chr_shimmer": 109712, "chr_denoise": 72320 if os.environ.get("AMPERO_NR_BACKGROUND") == "1" else 70268,
                            "chr_noise_red": 0, "chr_granular": 262144, "chr_granular_lite": 131072,
                            "chr_aether": 84484, "chr_spectral": 183452, "chr_hum_red": 86016}
 

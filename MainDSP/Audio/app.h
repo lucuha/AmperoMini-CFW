@@ -373,6 +373,7 @@ void volume_to_curve(uint16_t *vol);
 void volume_control(int32_t *data, int32_t *old_vol, int32_t vol);
 void volume_control_float(int32_t *data, float *old_vol, float vol);
 void audio_process(void);
+void audio_meter_read(uint8_t out[3]);
 void audio_process_task(void);
 
 void looper_process(void);

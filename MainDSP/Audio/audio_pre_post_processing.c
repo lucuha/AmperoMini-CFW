@@ -155,29 +155,21 @@ void postProcessInit() {
 }
 
 void postProcess(float *data, uint16_t frameSize) {
-  for (int i = 0; i < frameSize; i += 2) { 
-    xOutDeL[0] = data[i];
-    firstOrderFilter(numOutEmphasis, denOutEmphasis, xOutDeL, yOutDeL);
-    data[i] = yOutDeL[0];
-
-    xOutDeR[0] = data[i + 1];
-    firstOrderFilter(numOutEmphasis, denOutEmphasis, xOutDeR, yOutDeR);
-    data[i + 1] = yOutDeR[0];
-
-    if (data[i] > LIMITER_VALUE) {
-      data[i] = LIMITER_VALUE;
-    } else if (data[i] < -LIMITER_VALUE) {
-      data[i] = -LIMITER_VALUE;
-    } else {
-      data[i] = data[i];
-    }
-
-    if (data[i + 1] > LIMITER_VALUE) {
-      data[i + 1] = LIMITER_VALUE;
-    } else if (data[i + 1] < -LIMITER_VALUE) {
-      data[i + 1] = -LIMITER_VALUE;
-    } else {
-      data[i + 1] = data[i + 1];
-    }
+  if (!frameSize)
+    return;
+  float xl=xOutDeL[1], yl=yOutDeL[1], xr=xOutDeR[1], yr=yOutDeR[1];
+  for (int i=0; i<frameSize; i+=2) {
+    const float in_l=data[i], in_r=data[i+1];
+    yl=in_l*numOutEmphasis[0]+xl*numOutEmphasis[1]-yl*denOutEmphasis[0];
+    yr=in_r*numOutEmphasis[0]+xr*numOutEmphasis[1]-yr*denOutEmphasis[0];
+    xl=in_l;
+    xr=in_r;
+    /* The feedback sees the unclipped values, as before. */
+    data[i]=yl>LIMITER_VALUE ? LIMITER_VALUE : yl<-LIMITER_VALUE ? -LIMITER_VALUE : yl;
+    data[i+1]=yr>LIMITER_VALUE ? LIMITER_VALUE : yr<-LIMITER_VALUE ? -LIMITER_VALUE : yr;
   }
+  xOutDeL[0]=xOutDeL[1]=xl;
+  xOutDeR[0]=xOutDeR[1]=xr;
+  yOutDeL[0]=yOutDeL[1]=yl;
+  yOutDeR[0]=yOutDeR[1]=yr;
 }

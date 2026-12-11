@@ -6,6 +6,9 @@
 #include "exp_target_control.h"
 #include "math.h"
 #include "AudioToMidi.h"
+#ifdef AMPERO_FLEX_PRIMARY
+#include "flexible_preset.h"
+#endif
 uint8_t CurveExp[256];
 uint8_t CurveLog[256];
 
@@ -70,10 +73,15 @@ void EXPProcess(uint16_t AD_Val, uint16_t EXP_Num)
 
 	if(EXP_Num == 1)
 	{
+        if(CalibrationMax<=CalibrationMin) return;
 		AD_Val = ((255 * AD_Val)/(CalibrationMax - CalibrationMin)) - \
 					(CalibrationMin*255)/(CalibrationMax - CalibrationMin);
 	}
 
+#ifdef AMPERO_FLEX_PRIMARY
+    FlexPrimaryExpressionQueue(AD_Val);
+    return;
+#endif
 	GetEXPControlTarget(EXP_Num, &EXPTarget);
 
 	if(EXPTarget == EXP_CONTROL_TYPE_VOL)

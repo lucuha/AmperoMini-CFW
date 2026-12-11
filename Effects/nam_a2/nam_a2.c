@@ -279,7 +279,7 @@ static struct {
 
 /* Finish the layer in frame order. Keep the condition/residual coefficients
  * in FP registers and move three channels together. VFMA order matches C;
- * the compare/conditional multiply leaves zero and unordered inputs intact. */
+ * activation preserves zero and propagates unordered inputs. */
 static inline void post_layer(const float *conv, const float *condition, float *sum,
                              float *residual, const float *mix, unsigned n)
 {
@@ -305,6 +305,27 @@ static inline void post_layer(const float *conv, const float *condition, float *
 #define NAM_RESIDUAL_END \
         "vadd.f32 s22,s22,s25\n\t" "vadd.f32 s23,s23,s26\n\t" "vadd.f32 s24,s24,s27\n\t"
 #endif
+    /* The tuned RT1052 build uses FPv5-D16. For the positive slope < 1,
+     * max(x, slope*x) selects x for positive inputs and the rounded
+     * product for negative inputs. Preserve signed zero. Both operands
+     * are NaN together for NaN inputs. Issue all three products before
+     * their maxima, avoiding three FPSCR-to-APSR transfers per frame.
+     * As elsewhere in this path FP exception flags are not consumed;
+     * the extra positive products can also set inexact/underflow. */
+#if defined(AMPERO_NAM_FPV5_ACTIVATION) && !defined(AMPERO_NAM_PORTABLE_ACTIVATION)
+#define NAM_ACTIVATE \
+        "vmul.f32 s29,s16,s28\n\t" \
+        "vmul.f32 s30,s17,s28\n\t" \
+        "vmul.f32 s31,s18,s28\n\t" \
+        "vmaxnm.f32 s16,s16,s29\n\t" \
+        "vmaxnm.f32 s17,s17,s30\n\t" \
+        "vmaxnm.f32 s18,s18,s31\n\t"
+#else
+#define NAM_ACTIVATE \
+        "vcmp.f32 s16,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s16,s16,s28\n\t" \
+        "vcmp.f32 s17,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s17,s17,s28\n\t" \
+        "vcmp.f32 s18,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s18,s18,s28\n\t"
+#endif
     __asm__ volatile (
         "vldmia %[w], {s0-s14}\n\t"
         "vldr s28, %[slope]\n\t"
@@ -317,9 +338,7 @@ static inline void post_layer(const float *conv, const float *condition, float *
         "vfma.f32 s16,s0,s15\n\t"
         "vfma.f32 s17,s1,s15\n\t"
         "vfma.f32 s18,s2,s15\n\t"
-        "vcmp.f32 s16,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s16,s16,s28\n\t"
-        "vcmp.f32 s17,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s17,s17,s28\n\t"
-        "vcmp.f32 s18,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s18,s18,s28\n\t"
+        NAM_ACTIVATE
         "vadd.f32 s19,s19,s16\n\t"
         "vadd.f32 s20,s20,s17\n\t"
         "vadd.f32 s21,s21,s18\n\t"
@@ -345,9 +364,7 @@ static inline void post_layer(const float *conv, const float *condition, float *
         "vfma.f32 s16,s0,s15\n\t"
         "vfma.f32 s17,s1,s15\n\t"
         "vfma.f32 s18,s2,s15\n\t"
-        "vcmp.f32 s16,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s16,s16,s28\n\t"
-        "vcmp.f32 s17,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s17,s17,s28\n\t"
-        "vcmp.f32 s18,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s18,s18,s28\n\t"
+        NAM_ACTIVATE
         "vadd.f32 s19,s19,s16\n\t"
         "vadd.f32 s20,s20,s17\n\t"
         "vadd.f32 s21,s21,s18\n\t"
@@ -371,9 +388,7 @@ static inline void post_layer(const float *conv, const float *condition, float *
         "vfma.f32 s16,s0,s15\n\t"
         "vfma.f32 s17,s1,s15\n\t"
         "vfma.f32 s18,s2,s15\n\t"
-        "vcmp.f32 s16,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s16,s16,s28\n\t"
-        "vcmp.f32 s17,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s17,s17,s28\n\t"
-        "vcmp.f32 s18,#0.0\n\t" "vmrs APSR_nzcv,FPSCR\n\t" "it mi\n\t" "vmulmi.f32 s18,s18,s28\n\t"
+        NAM_ACTIVATE
         "vadd.f32 s19,s19,s16\n\t"
         "vadd.f32 s20,s20,s17\n\t"
         "vadd.f32 s21,s21,s18\n\t"
@@ -396,7 +411,8 @@ static inline void post_layer(const float *conv, const float *condition, float *
         : [w] "r"(mix), [slope] "m"(slope)
         : "cc", "memory",
           "s0","s1","s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","s12","s13","s14",
-          "s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s28");
+          "s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s28","s29","s30","s31");
+#undef NAM_ACTIVATE
 #undef NAM_RESIDUAL_START
 #undef NAM_RESIDUAL_DEST0
 #undef NAM_RESIDUAL_DEST1

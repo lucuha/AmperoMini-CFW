@@ -5,6 +5,256 @@
 
 #include "ctrl_exp_settings.h"
 
+#ifdef AMPERO_FLEX_PRIMARY
+#include "flexible_preset.h"
+#include "flexible_preset_screen.h"
+#include "ui_text_and_theme.h"
+#include <stdio.h>
+#include <string.h>
+
+enum {
+    FC_BACK=GUI_ID_USER+1, FC_SAVE, FC_EXP, FC_STATUS, FC_TITLE,
+    FC_CTRL, FC_QUICK=FC_CTRL+3, FC_ROW=FC_QUICK+3, FC_PREV=FC_ROW+12,
+    FC_NEXT, FC_ACTION, FC_HEEL, FC_TOE, FC_CURVE
+};
+enum { FC_MENU, FC_SLOT, FC_CTRL_ACTION, FC_PARAM, FC_RANGE };
+static WM_HWIN ctrl_win;
+static unsigned page, group, picked, offset, patch;
+static int ready;
+static FlexWireChain fc;
+static const GUI_WIDGET_CREATE_INFO fc_layout[] = {
+    {WINDOW_CreateIndirect,"",GUI_ID_USER,0,0,800,480,0,0,0}
+};
+
+static WM_HWIN fc_item(int id){return WM_GetDialogItem(ctrl_win,id);}
+static void fc_label(int id,const char *s){BUTTON_SetText(fc_item(id),s);}
+static void fc_show(int id,int visible)
+{
+    if(visible) WM_ShowWindow(fc_item(id)); else WM_HideWindow(fc_item(id));
+}
+static void fc_button(WM_HWIN h,int id,int x,int y,int w,int height,const char *s)
+{
+    WM_HWIN b=BUTTON_CreateEx(x,y,w,height,h,WM_CF_SHOW,0,id);
+    BUTTON_SetText(b,s);
+    FlexScreenStyleButton(b);
+}
+static void fc_text(WM_HWIN h,int id,int y,int height)
+{
+    WM_HWIN w=TEXT_CreateEx(8,y,784,height,h,WM_CF_SHOW,0,id,"");
+    TEXT_SetTextAlign(w,GUI_TA_HCENTER|GUI_TA_VCENTER);
+    TEXT_SetFont(w,GUI_FONT_24_ASCII);
+    TEXT_SetTextColor(w,SetUserColor(COLOR_TEXT_LIGHT));
+}
+static void fc_refresh(const char *status)
+{
+    char b[80];
+    for(int id=FC_CTRL;id<=FC_CURVE;++id) fc_show(id,0);
+    fc_show(FC_EXP,page==FC_MENU && ready);
+    fc_show(FC_SAVE,page==FC_MENU && ready && FlexPrimaryCurrentWritable());
+    unsigned t=fc.assign.exp_target&15u;
+    const char *titles[]={"Free Chain  |  CTRL / EXP","Choose a slot","Choose an action","Choose an EXP parameter","EXP range"};
+    TEXT_SetText(fc_item(FC_TITLE),titles[page]);
+    if(!ready) status="No active Free Chain patch.";
+    else if(page==FC_MENU) {
+        for(unsigned i=0;i<3;++i){
+            unsigned v=fc.assign.ctrl[i],slot=v&15u;
+            if(slot && slot<=FLEX_WIRE_SLOTS)
+                snprintf(b,sizeof b,"CTRL %u\n%u: %s",i+1,slot,v>=FLEX_CTRL_LEARN?"LEARN":"On / Off");
+            else snprintf(b,sizeof b,"CTRL %u\nUnassigned",i+1);
+            fc_label(FC_CTRL+i,b);fc_show(FC_CTRL+i,1);
+            unsigned k;
+            if(FlexQuickResolve(&fc,i,&slot,&k))
+                snprintf(b,sizeof b,"Home %u\n%u: %.40s",i+1,slot+1,FlexPresetKnobName(&fc.slots[slot],k));
+            else snprintf(b,sizeof b,"Home %u\nAssign",i+1);
+            fc_label(FC_QUICK+i,b);fc_show(FC_QUICK+i,1);
+        }
+        if(t && t<=FLEX_WIRE_SLOTS)
+            snprintf(b,sizeof b,"EXP  |  %u: %.40s",t,FlexPresetKnobName(&fc.slots[t-1],fc.assign.exp_knob));
+        else snprintf(b,sizeof b,"EXP  |  %s",t==FLEX_EXP_VOLUME?"Volume":"Unassigned");
+        fc_label(FC_EXP,b);
+    } else if(page==FC_SLOT) {
+        for(unsigned i=0;i<FLEX_WIRE_SLOTS;++i) {
+            const FlexWireSlot *s=&fc.slots[i];
+            if(s->category==FLEX_WIRE_EMPTY ||
+               (group==3 && !FlexQuickKnobCount(s))) continue;
+            char model[53];
+            FlexScreenModelLabel(s,model,sizeof model);
+            snprintf(b,sizeof b,"%u: %.46s",i+1,model);
+            fc_label(FC_ROW+i,b);fc_show(FC_ROW+i,1);
+        }
+        fc_label(FC_ROW+9,"Unassign");fc_show(FC_ROW+9,1);
+        if(group==3) {
+            fc_label(FC_ROW+10,"Volume");fc_show(FC_ROW+10,1);
+            if(t){fc_label(FC_ROW+11,"Range / curve");fc_show(FC_ROW+11,1);}
+        }
+    } else if(page==FC_CTRL_ACTION) {
+        fc_label(FC_ROW,"On / Off");fc_show(FC_ROW,1);
+        const FlexWireSlot *s=&fc.slots[picked];
+        if(FlexLearnKnob(s->category,s->model)<FlexQuickKnobCount(s)){
+            fc_label(FC_ROW+1,"Start LEARN");fc_show(FC_ROW+1,1);
+        }
+    } else if(page==FC_PARAM) {
+        const FlexWireSlot *s=&fc.slots[picked];
+        unsigned n=FlexQuickKnobCount(s);
+        for(unsigned i=0;i<12 && offset+i<n;++i) {
+            if(!FlexIsExpressionKnob(s,offset+i)) continue;
+            fc_label(FC_ROW+i,FlexPresetKnobName(s,offset+i));fc_show(FC_ROW+i,1);
+        }
+        fc_show(FC_PREV,offset!=0);fc_show(FC_NEXT,offset+12<n);
+    } else if(page==FC_RANGE) {
+        const unsigned curve=fc.assign.exp_target>>4;
+        const char *curves[]={"Linear","Exponential","Logarithmic"};
+        snprintf(b,sizeof b,"Heel %u%%",fc.assign.heel);fc_label(FC_HEEL,b);
+        snprintf(b,sizeof b,"Toe %u%%",fc.assign.toe);fc_label(FC_TOE,b);
+        fc_label(FC_CURVE,curve<FLEX_EXP_COUNT?curves[curve]:"Linear");
+        for(int i=0;i<4;++i)fc_show(FC_ROW+i,1);
+        fc_label(FC_ROW,"Heel -5");fc_label(FC_ROW+1,"Heel +5");
+        fc_label(FC_ROW+2,"Toe -5");fc_label(FC_ROW+3,"Toe +5");
+        fc_show(FC_HEEL,1);fc_show(FC_TOE,1);fc_show(FC_CURVE,1);
+    }
+    TEXT_SetText(fc_item(FC_STATUS),status);
+}
+static void fc_callback(WM_MESSAGE *m)
+{
+    if(m->MsgId==WM_INIT_DIALOG) {
+        ctrl_win=m->hWin;
+        WINDOW_SetBkColor(ctrl_win,SetUserColor(COLOR_BK));
+        fc_text(ctrl_win,FC_TITLE,62,42);fc_text(ctrl_win,FC_STATUS,430,48);
+        TEXT_SetFont(fc_item(FC_STATUS),GUI_FONT_20_ASCII);
+        fc_button(ctrl_win,FC_BACK,8,4,176,56,"Back");
+        fc_button(ctrl_win,FC_SAVE,568,4,224,56,"Save patch");
+        fc_button(ctrl_win,FC_EXP,8,326,784,70,"EXP");
+        for(unsigned i=0;i<3;++i) {
+            fc_button(ctrl_win,FC_CTRL+i,8+262*i,116,252,91,"CTRL");
+            fc_button(ctrl_win,FC_QUICK+i,8+262*i,221,252,91,"Home");
+        }
+        for(unsigned i=0;i<12;++i)
+            fc_button(ctrl_win,FC_ROW+i,8+396*(i%2),110+46*(i/2),388,43,"");
+        fc_button(ctrl_win,FC_PREV,8,386,260,40,"Previous");
+        fc_button(ctrl_win,FC_NEXT,532,386,260,40,"Next");
+        fc_button(ctrl_win,FC_HEEL,8,219,388,56,"");
+        fc_button(ctrl_win,FC_TOE,404,219,388,56,"");
+        fc_button(ctrl_win,FC_CURVE,8,290,784,66,"Linear");
+        uint16_t f;
+        GetFS_Fun(FSNUM_FS1TAP,&f);
+        fc_refresh(f==FS_PATCH_DEC?"Left hold: Patch / CTRL 1. Save patch to keep changes.":
+                                   "Left CTRL mode requires the default Patch- switch assignment.");
+        return;
+    }
+    if(m->MsgId!=WM_NOTIFY_PARENT || m->Data.v!=WM_NOTIFICATION_RELEASED){
+        WM_DefaultProc(m);return;
+    }
+    const int id=WM_GetId(m->hWinSrc);
+    if(id==FC_BACK) {
+        if(page==FC_MENU){StateSele(NORMAL_WORKING_STATE);return;}
+        page=page==FC_CTRL_ACTION || page==FC_PARAM || page==FC_RANGE?FC_SLOT:FC_MENU;
+        fc_refresh("Choose a control or go back.");return;
+    }
+    if(!ready || patch!=GetBankNum()) return;
+    if(id==FC_SAVE && page==FC_MENU) {
+        if(FlexPrimaryGetDraft(&fc)==FLEX_WIRE_OK && FlexPrimarySaveCurrent(&fc)==FLEX_WIRE_OK)
+            fc_refresh("Patch saved.");
+        else fc_refresh("Could not save this patch.");
+        return;
+    }
+    if(page==FC_MENU && id>=FC_QUICK && id<FC_QUICK+3) {
+        FlexScreenRequestHome(id-FC_QUICK,1);
+        StateSele(EDAT_WORK_STATE);return;
+    }
+    FlexAssignments a=fc.assign;
+    int change=0;
+    unsigned row=(unsigned)(id-FC_ROW);
+    const char *note="Choose a slot or unassign.";
+    switch(page) {
+    case FC_MENU:
+        if(id==FC_EXP){group=3;page=FC_SLOT;}
+        else if(id>=FC_CTRL && id<FC_CTRL+3){group=id-FC_CTRL;page=FC_SLOT;}
+        else return;
+        break;
+    case FC_SLOT:
+        if(row<9 && fc.slots[row].category!=FLEX_WIRE_EMPTY) {
+            if(group==3 && !FlexQuickKnobCount(&fc.slots[row])) return;
+            picked=row;offset=0;page=group==3?FC_PARAM:FC_CTRL_ACTION;
+            note=group==3?"LEARN is a footswitch action, not an EXP target.":"Choose On / Off or Start LEARN.";
+        } else if(row==9) {
+            if(group==3)a.exp_target=a.exp_knob=a.heel=a.toe=0;else a.ctrl[group]=0;
+            page=FC_MENU;change=1;
+        } else if(group==3 && row==10) {
+            if((a.exp_target&15u)!=FLEX_EXP_VOLUME){a.exp_target=FLEX_EXP_VOLUME;a.exp_knob=0;a.heel=0;a.toe=100;change=1;}
+            page=FC_RANGE;
+        } else if(group==3 && row==11 && (a.exp_target&15u)) page=FC_RANGE;
+        else return;
+        break;
+    case FC_CTRL_ACTION:
+        if(row>1) return;
+        if(row && FlexLearnKnob(fc.slots[picked].category,fc.slots[picked].model)>=
+                  FlexQuickKnobCount(&fc.slots[picked])) return;
+        a.ctrl[group]=picked+1+(row?FLEX_CTRL_LEARN:0);change=1;page=FC_MENU;
+        break;
+    case FC_PARAM:
+        if(id==FC_PREV && offset>=12)offset-=12;
+        else if(id==FC_NEXT && offset+12<FlexQuickKnobCount(&fc.slots[picked]))offset+=12;
+        else if(row<12 && FlexIsExpressionKnob(&fc.slots[picked],offset+row)) {
+            a.exp_target=picked+1;a.exp_knob=offset+row;a.heel=0;a.toe=100;
+            change=1;page=FC_RANGE;
+        } else return;
+        break;
+    case FC_RANGE:
+        if(id==FC_CURVE)a.exp_target=(((a.exp_target>>4)+1)%FLEX_EXP_COUNT)*16+(a.exp_target&15u);
+        else if(row<4){
+            uint8_t *v=row<2?&a.heel:&a.toe;
+            int p=*v+(row%2?5:-5);*v=p<0?0:p>100?100:p;
+        } else return;
+        change=1;
+        break;
+    default:return;
+    }
+    if(change) {
+        if(FlexPrimarySetAssignments(&a)==FLEX_WIRE_OK) {
+            fc.assign=a;
+            if(group==3) EXPProcess(GetADVal(EXPADC2_4),1);
+            note=FlexPrimaryCurrentWritable()?"Applied. Save patch to keep assignments.":"Factory patch: changes are temporary.";
+        } else note="Assignment not available.";
+    }
+    fc_refresh(note);
+}
+
+void CTRL_EXP_SetInit(void)
+{
+    page=FC_MENU;
+    patch=GetBankNum();
+    ready=FlexPrimaryGetDraft(&fc)==FLEX_WIRE_OK;
+    ctrl_win=GUI_CreateDialogBox(fc_layout,GUI_COUNTOF(fc_layout),fc_callback,WM_HBKWIN,0,0);
+    GUI_Exec();
+}
+void CTRL_EXP_SetDeInit(void){if(ctrl_win){WM_HWIN h=ctrl_win;ctrl_win=0;GUI_EndDialog(h,0);}}
+void CTRL_EXP_Set1ms(void)
+{
+    if(!ctrl_win || patch!=GetBankNum()){StateSele(NORMAL_WORKING_STATE);return;}
+    GUI_Exec1();
+}
+uint32_t CTRL_EXP_SetProcess(void *Message,uint8_t flag)
+{
+    (void)flag;
+    t_msg *msg=(t_msg *)Message;
+    if(msg->u64.type==TOUCH_TYPE) {
+        GUI_PID_STATE p={0};
+        p.x=msg->u64.time&0xffffu;p.y=480-(msg->u64.time>>16);
+        p.Pressed=msg->u64.val;p.Layer=msg->u64.spec;
+        GUI_TOUCH_StoreStateEx(&p);return 1;
+    }
+    if(msg->u64.type==ADC_TYPE) {
+        if(msg->u64.id==EXPADC2_4) EXPProcess(msg->u64.spec,1);
+        else if(msg->u64.id==VOL_ADC0_3) SetGlobalVol(msg->u64.spec);
+        else return 0;
+        return 1;
+    }
+    FS_Process(msg);
+    return 0;
+}
+#else
+
+
 static uint8_t is_para_slide = 0;
 static GUI_RECT para_rect;
 
@@ -2391,3 +2641,4 @@ uint32_t CTRL_EXP_SetProcess(void * Message, uint8_t flag)
 	FS_Process(msg);
 	return 0;
 }
+#endif /* AMPERO_FLEX_PRIMARY */

@@ -111,6 +111,7 @@ def build_target(name, gcc, work, generated, jobs, flex=False, nam_bank=False, c
     if audio_profile:
         flags += ["-DAMPERO_AUDIO_PROFILE=1"]  # opt-in diagnostics, DSP and About
     if name == "MainDSP":
+        flags += ["-DAMPERO_FLEX_DSP=1"]
         if flex_primary and chlorine_preview and runtime.get("AMPERO_DENOISE_ITCM") == "1":
             flags += ["-DAMPERO_DENOISE_ITCM=1"]
         if flex_primary and chlorine_preview and runtime.get("AMPERO_NR_BACKGROUND") == "1":
@@ -122,7 +123,7 @@ def build_target(name, gcc, work, generated, jobs, flex=False, nam_bank=False, c
         if name == "MainDSP":
             flags += ["-DAMPERO_NAM_SRC_ITCM=1", "-DAMPERO_NAM_BATCH=1"]
             if tuned and runtime.get("AMPERO_NAM_RESIDUAL_FMA") == "1":
-                flags += ["-DAMPERO_NAM_RESIDUAL_FMA=1"]
+                flags += ["-DAMPERO_NAM_RESIDUAL_FMA=1", "-DAMPERO_NAM_FPV5_ACTIVATION=1"]
             if flex_primary:
                 flags += ["-DAMPERO_NAM_FAST_DATA=1"]
             sources += [ROOT / "Effects/nam_a2" / f for f in ("nam_a2.c", "device_rate.c")]

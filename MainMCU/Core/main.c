@@ -132,6 +132,7 @@ int main(void)
 		StateMsgProcess();
 #ifdef AMPERO_FLEX_PRIMARY
         FlexPrimaryPollLearn(HardwareParamter.SysTime);
+        FlexPrimaryExpressionPoll(HardwareParamter.SysTime);
 #endif
 
 		USB_Volume_GainCalculate();

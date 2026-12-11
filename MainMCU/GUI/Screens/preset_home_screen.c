@@ -229,10 +229,10 @@ static void HomeSwipeTick(uint32_t now,int flush)
 static int HomeSwipeTouch(const GUI_PID_STATE *p,uint32_t now)
 {
     if(home_swipe.state==FLEX_SWIPE_IDLE) {
-        if(!p->Pressed || p->y<415 || p->y>=465 || SliderClickFlag ||
-           Normal_BackState!=NORMAL_WORKING_STATE) return 0;
+        if(!p->Pressed || SliderClickFlag || Normal_BackState!=NORMAL_WORKING_STATE) return 0;
         for(unsigned i=0;i<FLEX_QUICK_COUNT;++i) {
-            if(p->x<FocusRectXY[i+2][0] || p->x>FocusRectXY[i+2][2]) continue;
+            const uint16_t *rect=FocusRectXY[i+2];
+            if(p->x<rect[0] || p->x>rect[2] || p->y<rect[1] || p->y>rect[3]) continue;
             if(FlexPrimaryGetDraft(&home_draft)!=FLEX_WIRE_OK ||
                !FlexQuickResolve(&home_draft,i,&home_slot,&home_knob)) return 0;
             home_swipe=(FlexSwipe){p->x,p->y,FLEX_SWIPE_WAIT};
@@ -256,8 +256,15 @@ static int HomeSwipeTouch(const GUI_PID_STATE *p,uint32_t now)
             FlexWireSlot *s=&home_draft.slots[home_slot];
             unsigned lo=FlexPresetKnobMin(s,home_knob), hi=FlexPresetParamMax(s,home_knob);
             if(hi>UINT16_MAX) hi=UINT16_MAX;
-            if(FlexPresetChangeValue(s,home_knob,flex_swipe_value(home_start,lo,hi,220,dx)))
-                home_dirty=1;
+            int32_t value;
+            if(home_knob==FlexLearnKnob(s->category,s->model)) {
+                /* LEARN is a trigger, not a continuous slider. Latch at most
+                 * one transition per gesture; crossing back must not retrigger. */
+                if(dx<24 && dx>-24) return 1;
+                value=dx>0?hi:lo;
+                home_swipe.state=FLEX_SWIPE_IGNORE;
+            } else value=flex_swipe_value(home_start,lo,hi,220,dx);
+            if(FlexPresetChangeValue(s,home_knob,value)) home_dirty=1;
         }
         return home_swipe.state!=FLEX_SWIPE_WAIT;
     }
@@ -2203,6 +2210,9 @@ uint32_t NormalWorkingProcess(void * Message, uint8_t flag)
 	{
 		if (msg->u64.id == EXPADC2_4)
 		{
+#ifdef AMPERO_FLEX_PRIMARY
+            if(home_swipe.state!=FLEX_SWIPE_IDLE) return 1;
+#endif
 			EXPProcess(msg->u64.spec, 1);
 		}
 		else if (msg->u64.id == VOL_ADC0_3)
@@ -2218,6 +2228,21 @@ uint32_t NormalWorkingProcess(void * Message, uint8_t flag)
 
 	if (msg->u64.type == KEY_TYPE )
 	{
+#ifdef AMPERO_FLEX_PRIMARY
+        if(msg->u64.id==KEY_FS_ID_1 && msg->u64.val==key_short_held) {
+            uint16_t f;
+            GetFS_Fun(FSNUM_FS1TAP,&f);
+            if(f==FS_PATCH_DEC) {
+                FS_Process(msg);
+                WM_HWIN h=WM_GetDialogItem(hWinNormalWorking,ID_TEXT_CTRL);
+                TEXT_SetFont(h,&GUI_Fontmp100ENCNRegular60);
+                TEXT_SetText(h,HardwareParamter.FsMode[0]?"Left: CTRL 1":"Left: Patch");
+                TEXT_SetBkColor(h,SetUserColor(COLOR_BTN1_UNPRESSED));
+                NormalWorkDisplayCnt=200;
+                return 1;
+            }
+        }
+#endif
 		if (msg->u64.id == KEY_EXP_ID_L)
 		{
 			if (msg->u64.val == key_pressed)
@@ -2257,7 +2282,11 @@ void CTRL_CCControlDeal(MidiCmd_t *midiCmd)
 		case MIDI_CTRL1_SWITCH:
 		{
 			uint16_t CTRL1_Fun;
-			CTRL_FUNC(0);
+#ifdef AMPERO_FLEX_PRIMARY
+            if(!CtrlControlValue || FlexPrimaryRunCtrl(0)!=FLEX_WIRE_OK) break;
+#else
+            CTRL_FUNC(0);
+#endif
 			GetCTRL_ModeLED(&CTRL1_Fun);
 			SetCTRL_ModeLED(!CTRL1_Fun);
 			MIDI_CTRL1 = true;
@@ -2267,7 +2296,11 @@ void CTRL_CCControlDeal(MidiCmd_t *midiCmd)
 		case MIDI_CTRL2_SWITCH:
 		{
 			uint16_t CTRL2_Fun;
-			CTRL_FUNC(1);
+#ifdef AMPERO_FLEX_PRIMARY
+            if(!CtrlControlValue || FlexPrimaryRunCtrl(1)!=FLEX_WIRE_OK) break;
+#else
+            CTRL_FUNC(1);
+#endif
 			GetCTRL2_FS(&CTRL2_Fun);
 			SetCTRL2_FS(!CTRL2_Fun);
 			MIDI_CTRL2 = true;
@@ -2277,7 +2310,11 @@ void CTRL_CCControlDeal(MidiCmd_t *midiCmd)
 		case MIDI_CTRL3_SWITCH:
 		{
 			uint16_t CTRL3_Fun;
-			CTRL_FUNC(2);
+#ifdef AMPERO_FLEX_PRIMARY
+            if(!CtrlControlValue || FlexPrimaryRunCtrl(2)!=FLEX_WIRE_OK) break;
+#else
+            CTRL_FUNC(2);
+#endif
 			GetCTRL3_FS(&CTRL3_Fun);
 			SetCTRL3_FS(!CTRL3_Fun);
 			MIDI_CTRL3 = true;

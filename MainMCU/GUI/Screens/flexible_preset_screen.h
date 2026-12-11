@@ -3,8 +3,10 @@
 
 #include "WM.h"
 #include <stdint.h>
+#include "flexible_wire.h"
 
 void FlexScreenStyleButton(WM_HWIN button);
+void FlexScreenModelLabel(const FlexWireSlot *s,char *out,unsigned cap);
 void FlexScreenOpen(void);
 #ifdef AMPERO_FLEX_PRIMARY
 void FlexScreenRequestHome(unsigned control,int bind);

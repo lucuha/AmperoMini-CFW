@@ -2329,6 +2329,14 @@ void SetEXP2ConnectType(uint16_t EXP2ConnectType)
 #line 2260
 
 	HardwareParamter.GlobalPara.EXP2ConnectType = EXP2ConnectType;
+#ifdef AMPERO_FLEX_PRIMARY
+    if(EXP2ConnectType!=0) {
+        uint16_t v;
+        FlexPrimaryExpressionReset();
+        GetPalVol(&v);
+        if(v!=255) SetPalVol(255);
+    } else EXPProcess(GetADVal(EXPADC2_4),1);
+#endif
 
 	GlobalSave();
 
@@ -4068,6 +4076,19 @@ uint16_t SetImportToneClone(uint16_t flag)
 
 void pedal_volume_init(void)
 {
+#ifdef AMPERO_FLEX_PRIMARY
+    FlexWireChain d;
+    uint16_t connection,volume;
+    GetEXP2ConnectType(&connection);
+    if(connection==0 && FlexPrimaryGetDraft(&d)==FLEX_WIRE_OK &&
+       (d.assign.exp_target&15u)==FLEX_EXP_VOLUME) {
+        EXPProcess(GetADVal(EXPADC2_4),1);
+    } else {
+        GetPalVol(&volume);
+        if(volume!=255) SetPalVol(255);
+    }
+    return;
+#endif
 	uint16_t EXPTarget;
 
 	GetEXPControlTarget(1, &EXPTarget);

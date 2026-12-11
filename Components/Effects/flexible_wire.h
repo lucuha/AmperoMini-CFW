@@ -95,9 +95,20 @@ enum { FLEX_QUICK_COUNT=3, FLEX_QUICK_BYTES=4*FLEX_QUICK_COUNT };
 /* MCU-only preset metadata. Not sent over the MCU/DSP wire. A zero slot
  * means auto; 1..9 identify a specific instance; 255 means unassigned. */
 typedef struct { uint8_t slot, category, model, knob; } FlexQuick;
+enum { FLEX_CTRL_LEARN=16, FLEX_EXP_VOLUME=10, FLEX_EXP_COUNT=3 };
+/* MCU-only, seven bytes on disk. CTRL: 1..9 switch, 17..25 Learn.
+ * EXP: lower nibble = target (0=None, 1..9 slot, 10=volume);
+ * upper nibble = curve (0 linear, 1 exponential, 2 logarithmic). */
+typedef struct {
+    uint8_t ctrl[FLEX_QUICK_COUNT], exp_target, exp_knob, heel, toe;
+} FlexAssignments;
+_Static_assert(sizeof(FlexAssignments)==7,"assignment layout");
 typedef struct {
     FlexWireSlot slots[FLEX_WIRE_SLOTS];
     FlexQuick quick[FLEX_QUICK_COUNT];
+#ifndef AMPERO_FLEX_DSP
+    FlexAssignments assign;
+#endif
 } FlexWireChain;
 _Static_assert(sizeof(FlexQuick)*FLEX_QUICK_COUNT==FLEX_QUICK_BYTES,"quick layout");
 /* Internal preview overlay IDs, independent of the UI's NR grouping. */

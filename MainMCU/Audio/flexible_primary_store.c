@@ -10,7 +10,7 @@
  * Keep fixed reservations for legacy, AFX1, ten NAMs and prospective AFX2. */
 enum { SECTOR=4096, GROUP_SIZE=10, GROUPS=(USER_BANK_NUM_MAX+1+GROUP_SIZE-1)/GROUP_SIZE,
        OLD_CHAIN_BYTES=FLEX_WIRE_SLOTS*(3+2*FLEX_WIRE_BASE_KNOBS),
-       CHAIN_BYTES=FLEX_WIRE_SLOTS*(3+2*FLEX_WIRE_KNOBS), QUICK_CHAIN_BYTES=CHAIN_BYTES+FLEX_QUICK_BYTES };
+       CHAIN_BYTES=FLEX_WIRE_SLOTS*(3+2*FLEX_WIRE_KNOBS), QUICK_CHAIN_BYTES=CHAIN_BYTES+FLEX_QUICK_BYTES, ASSIGN_CHAIN_BYTES=QUICK_CHAIN_BYTES+sizeof(FlexAssignments) };
 #define BANK_END (FLASH_RSER_BANK_DATA_SIZE-2u*FLEX_LEGACY_MEMORY_COUNT*SECTOR-40u*SECTOR-2u*FLEX_LEGACY_MEMORY_COUNT*SECTOR)
 #define BASE (FLASH_RSER_BANK_DATA_START_ADDER+BANK_END-2u*GROUPS*SECTOR)
 #define MAGIC UINT32_C(0x31504246)
@@ -19,7 +19,7 @@ enum { LIB_GROUPS=(FLEX_PRESET_COUNT-FLEX_LEGACY_MEMORY_COUNT+GROUP_SIZE-1)/GROU
 #define LIB_BASE (BASE-2u*LIB_GROUPS*SECTOR)
 typedef struct {
     uint32_t magic, group, generation, present;
-    uint8_t data[GROUP_SIZE*QUICK_CHAIN_BYTES];
+    uint8_t data[GROUP_SIZE*ASSIGN_CHAIN_BYTES];
     uint32_t crc;
 } Journal;
 _Static_assert(USER_BANK_NUM_MIN==0 && USER_BANK_NUM_MAX<100,"patch index layout");
@@ -37,15 +37,16 @@ static unsigned record_bytes(unsigned stride){return crc_offset(stride)+4u;}
 static uint32_t crc(const Journal *p,unsigned stride){return flex_asset_crc(p,crc_offset(stride));}
 static uint32_t magic_v2(uint32_t v){return (v&~UINT32_C(0xff000000))|UINT32_C(0x32000000);}
 static uint32_t magic_v3(uint32_t v){return (v&~UINT32_C(0xff000000))|UINT32_C(0x33000000);}
+static uint32_t magic_v4(uint32_t v){return (v&~UINT32_C(0xff000000))|UINT32_C(0x34000000);}
 static unsigned wire_stride(const Journal *p)
 {
-    return p->magic>>24=='3'?QUICK_CHAIN_BYTES:p->magic>>24=='2'?CHAIN_BYTES:OLD_CHAIN_BYTES;
+    return p->magic>>24=='4'?ASSIGN_CHAIN_BYTES:p->magic>>24=='3'?QUICK_CHAIN_BYTES:p->magic>>24=='2'?CHAIN_BYTES:OLD_CHAIN_BYTES;
 }
 
 enum { EMPTY, VALID, TORN, FOREIGN };
 static unsigned classify(const Journal *p,unsigned g,uint32_t magic)
 {
-    if((p->magic==magic || p->magic==magic_v2(magic) || p->magic==magic_v3(magic)) && p->group==g) {
+    if((p->magic==magic || p->magic==magic_v2(magic) || p->magic==magic_v3(magic) || p->magic==magic_v4(magic)) && p->group==g) {
         unsigned stride=wire_stride(p);
         uint32_t expected;
         memcpy(&expected,(const uint8_t *)p+crc_offset(stride),4);
@@ -77,8 +78,10 @@ static void unpack(FlexWireChain *out,const uint8_t *p,unsigned stride)
         for(unsigned k=0;k<knobs;k++,p+=2)
             s->knobs[k]=p[0]|(uint16_t)p[1]<<8;
     }
-    if(stride==QUICK_CHAIN_BYTES) memcpy(out->quick,p,sizeof out->quick);
+    if(stride>=QUICK_CHAIN_BYTES) memcpy(out->quick,p,sizeof out->quick);
     else memset(out->quick,0,sizeof out->quick);
+    memset(&out->assign,0,sizeof out->assign);
+    if(stride==ASSIGN_CHAIN_BYTES) memcpy(&out->assign,p+sizeof out->quick,sizeof out->assign);
 }
 static void pack(uint8_t *p,const FlexWireChain *in,unsigned stride)
 {
@@ -90,7 +93,8 @@ static void pack(uint8_t *p,const FlexWireChain *in,unsigned stride)
             p[0]=(uint8_t)s->knobs[k];p[1]=(uint8_t)(s->knobs[k]>>8);
         }
     }
-    if(stride==QUICK_CHAIN_BYTES) memcpy(p,in->quick,sizeof in->quick);
+    if(stride>=QUICK_CHAIN_BYTES) memcpy(p,in->quick,sizeof in->quick);
+    if(stride==ASSIGN_CHAIN_BYTES) memcpy(p+sizeof in->quick,&in->assign,sizeof in->assign);
 }
 static unsigned bank_read(uint32_t base,uint32_t magic,unsigned patch,FlexWireChain *out)
 {
@@ -122,13 +126,16 @@ static uint8_t bank_write(uint32_t base,uint32_t magic,unsigned patch,const Flex
     }
     Journal *p=&records[dest],*other=&records[1-dest];
     unsigned use_v2=best>=0 && wire_stride(other)>=CHAIN_BYTES;
-    unsigned use_v3=best>=0 && wire_stride(other)==QUICK_CHAIN_BYTES;
+    unsigned use_v3=best>=0 && wire_stride(other)>=QUICK_CHAIN_BYTES;
+    const FlexAssignments unset={0};
+    unsigned use_v4=(best>=0 && wire_stride(other)==ASSIGN_CHAIN_BYTES) ||
+                    memcmp(&chain->assign,&unset,sizeof unset)!=0;
     for(unsigned k=0;k<FLEX_QUICK_COUNT;k++) use_v3 |= chain->quick[k].slot!=0;
     for(unsigned k=0;k<FLEX_WIRE_SLOTS;k++)
         use_v2 |= FlexControlsFind(chain->slots[k].category,chain->slots[k].model)!=NULL;
-    unsigned stride=use_v3?QUICK_CHAIN_BYTES:use_v2?CHAIN_BYTES:OLD_CHAIN_BYTES;
+    unsigned stride=use_v4?ASSIGN_CHAIN_BYTES:use_v3?QUICK_CHAIN_BYTES:use_v2?CHAIN_BYTES:OLD_CHAIN_BYTES;
     memset(p,0,sizeof *p);
-    p->magic=use_v3?magic_v3(magic):use_v2?magic_v2(magic):magic;
+    p->magic=use_v4?magic_v4(magic):use_v3?magic_v3(magic):use_v2?magic_v2(magic):magic;
     p->group=group;
     if(best>=0) {
         unsigned prev=wire_stride(other);

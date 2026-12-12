@@ -4,6 +4,17 @@
 #include "ampero_effect.h"
 #include "effect_math.h"
 
+/* The FPv5 numeric min/max instructions avoid FP status transfers
+ * in the inner loops. Keep the portable path for host builds. */
+#if defined(__clang__) && defined(__ARM_ARCH_7EM__) && defined(__ARM_FP) && (__ARM_FP & 4)
+#define nvMin __builtin_fminf
+#define nvMax __builtin_fmaxf
+#else
+#define nvMin am_minf
+#define nvMax am_maxf
+#endif
+static float nvClamp(float x, float lo, float hi){return nvMin(nvMax(x,lo),hi);}
+
 /* Single list per delay bank ensures audited footprint and ring lengths
  * cannot diverge when future sample-rate retuning changes a length. */
 #define TANK_LIST(X) X(783) X(947) X(1129) X(1295) X(1471) X(1633) X(1826) X(2002)
@@ -53,17 +64,28 @@ static unsigned older(unsigned p,unsigned n){return p?p-1:n-1;}
 static unsigned at(const Line*l,unsigned delay){return l->pos>=delay?l->pos-delay:l->pos+l->len-delay;}
 static float lerp(const Line*l,float d)
 {
-    d=am_clampf(d,0,l->len-1);unsigned n=(unsigned)d,p=at(l,n);
+    d=nvClamp(d,0,l->len-1);unsigned n=(unsigned)d,p=at(l,n);
     const float *h=history()+l->offset;
     return h[p]+(d-n)*(h[older(p,l->len)]-h[p]);
 }
 static float cubic(const Line*l,float d)
 {
-    d=am_clampf(d,2,l->len-2);
-    unsigned n=(unsigned)d,p=at(l,n),p1=older(p,l->len);
+    d=nvClamp(d,2,l->len-2);
+    unsigned n=(unsigned)d,p=at(l,n);
     const float *h=history()+l->offset;
-    float f=d-n,xn=h[p+1==l->len?0:p+1],x0=h[p],x1=h[p1],x2=h[older(p1,l->len)];
-    float c1=x1-xn/3-.5f*x0-x2/6,c2=.5f*(xn+x1)-x0,c3=(x2-xn)/6+.5f*(x0-x1);
+    float f=d-n,xn,x0=h[p],x1,x2;
+    /* The four taps are contiguous unless p is 0, 1 or len-1.
+     * Every tank and allpass here has at least four samples. */
+    if(__builtin_expect(p-2u<(unsigned)l->len-3u,1)){
+        xn=h[p+1];x1=h[p-1];x2=h[p-2];
+    }else{
+        unsigned p1=older(p,l->len);
+        xn=h[p+1==l->len?0:p+1];x1=h[p1];x2=h[older(p1,l->len)];
+    }
+    /* Constant reciprocals trade single-precision rounding for three
+     * fewer hardware divides per interpolated tap. */
+    float c1=x1-xn*(1.f/3.f)-.5f*x0-x2*(1.f/6.f);
+    float c2=.5f*(xn+x1)-x0,c3=(x2-xn)*(1.f/6.f)+.5f*(x0-x1);
     return ((c3*f+c2)*f+c1)*f+x0;
 }
 static float ap(Line*l,float x,float g){float y=history()[l->offset+l->pos]-g*x;wr(l,x+g*y);advance(l);return y;}
@@ -90,7 +112,7 @@ static void resetensemble(void)
 static float bands(float x,float forte)
 {
     float k=st.shimmer*(1.f/.7f);
-    const float ku=.8f+.1f*am_maxf(0,1-k)-.11f*forte;
+    const float ku=.8f+.1f*nvMax(0,1-k)-.11f*forte;
     /* Bring up the third harmonic in the low/middle desks, without
      * brightening the whole bank or boosting high-frequency aliases. */
     const float k2=(.80f-.22f*forte)*k,k3=.35f*k,thirdBody=.32f*forte*k;
@@ -98,19 +120,19 @@ static float bands(float x,float forte)
     float sum=0;
     if(!(st.gateCycle++&3))for(unsigned j=0;j<BANDS;j++){
         Band *b=&st.band[j];
-        const float n=am_maxf(j?st.band[j-1].power:0,j+1<BANDS?st.band[j+1].power:0);
+        const float n=nvMax(j?st.band[j-1].power:0,j+1<BANDS?st.band[j+1].power:0);
         /* A softer spectral dominance curve avoids a hard jump where
          * two partials share adjacent subbands, without pitch tracking. */
         const float relative=b->power/(b->power+n+1e-20f);
-        const float t=am_clampf((relative-.22f)*(1.f/.49f),0,1);
+        const float t=nvClamp((relative-.22f)*(1.f/.49f),0,1);
         b->gate+=st.gateCoeff*(t*t*(3-2*t)-b->gate);
     }
     for(unsigned j=0;j<BANDS;j++){
         Band *b=&st.band[j];
         float y=res(&b->in,x),e=(y*y-2*b->c*y*b->last+b->last*b->last)*b->isin;b->last=y;
-        b->env=am_maxf(am_maxf(e,0),b->env*b->release);b->power+=st.powerCoeff*(b->env-b->power);
-        float r=rsqrt(b->env+1e-18f),amp=b->env*r,u=am_clampf(y*r,-1,1);
-        b->swell=am_minf(amp,b->swell+swellAttack*(amp-b->swell));
+        b->env=nvMax(nvMax(e,0),b->env*b->release);b->power+=st.powerCoeff*(b->env-b->power);
+        float r=rsqrt(b->env+1e-18f),amp=b->env*r,u=nvClamp(y*r,-1,1);
+        b->swell=nvMin(amp,b->swell+swellAttack*(amp-b->swell));
         float h=b->swell*b->gate*b->harmonics,v=u*u;
         sum+=b->swell*ku*u+res(&b->oct,h*k2*(2*v-1))+res(&b->third,h*(k3+thirdBody*b->body)*u*(4*v-3));
     }
@@ -154,16 +176,20 @@ static void controls(float decay,float tone)
     smooth(&st.decay,decay,32.f/(.05f*S));smooth(&st.tone,tone,32.f/(.05f*S));
     if(d==st.decay&&t==st.tone&&st.polelo>0)return;
     d=st.decay;t=st.tone;
-    float v=am_minf(1,d/.46f);
+    float v=nvMin(1,d/.46f);
     st.targetRoom=.3f+.7f*v*v*(3-2*v);
     st.polelo=t>=.995f?1:hz(1200*am_powf(12,t));
     st.polehi=hz(60);st.diffg=.5f+.22f*d;st.apg=.3f+.35f*d;
     float rt=.3f*am_powf(200,d), ratio=.125f*am_powf(8,t);
+    /* Control rate only: avoid eight copies of the exp approximation. */
+#ifdef __clang__
+    #pragma clang loop unroll(disable)
+#endif
     for(unsigned i=0;i<8;i++){
         float loop=lengths[i]*st.targetRoom+17+apLengths[i]-11;
         float ln=-6.907755279f*loop/(S*rt);
         st.gain[i]=am_expf(ln);
-        st.dampcoef[i]=1-am_minf(.97f,t>=.995f?0:.25f*ln*(1-1/(ratio*ratio)));
+        st.dampcoef[i]=1-nvMin(.97f,t>=.995f?0:.25f*ln*(1-1/(ratio*ratio)));
     }
 }
 static void init(uint16_t*k,uint16_t*t)
@@ -181,9 +207,9 @@ static void init(uint16_t*k,uint16_t*t)
     for(unsigned j=0;j<BANDS;j++){
         Band*b=&st.band[j];float f=100*am_powf(2,j/4.8f),w=AM_TWO_PI*f/(S*.5f),ss=am_sinf(w),sh=am_sinf(w*.5f);
         design(&b->in,f,6.5f);design(&b->oct,2*f,4);design(&b->third,3*f,4);
-        b->body=am_clampf((1010-f)*(1.f/460.f),0,1);
-        b->harmonics=am_clampf((3200-f)/2300,0,1);b->c=1-2*sh*sh;b->isin=1/(ss*ss);
-        b->release=am_expf(-2/(S*.5f*am_maxf(.004f,10/f)));
+        b->body=nvClamp((1010-f)*(1.f/460.f),0,1);
+        b->harmonics=nvClamp((3200-f)/2300,0,1);b->c=1-2*sh*sh;b->isin=1/(ss*ss);
+        b->release=am_expf(-2/(S*.5f*nvMax(.004f,10/f)));
     }
     st.powerCoeff=pole(4,S*.5f);st.gateCoeff=pole(10,S*.5f);st.swellAttack=pole(300,S*.5f);
     st.bAttack=pole(350,S);st.bRelease=pole(80,S);st.bFastAttack=pole(3,S);st.bSmooth=pole(5,S);
@@ -206,17 +232,23 @@ static void process(float*d,uint16_t n,volatile uint16_t*k,uint8_t*b,uint8_t*on,
     const float level=k[3]==0?0:k[3]==1?.9f:2.5f,preTarget=.001f*S*knob(k[4],200);
     const float mod=.01f*knob(k[5],100),vol=am_db_to_gain(knob(k[6],72)-60),shimmer=.01f*knob(k[7],100);
     const float smoothStep=1.f/(S*.02f),preStep=1.f/(S*.04f),ensStep=1.f/(S*.08f);
-    float rate=1,depth=0;
+    float depth=0,phaseStep[8],apStep[8];
     for(unsigned i=0;i+1<n;i+=2){
         if (!(st.control++%32)) controls(decay,tone);
         if (i==0 || ((st.control-1u)&31u)==0u) {
-            rate=1+22*am_maxf(0,st.mod-.5f);
-            depth=16*(S/48000.f)*am_minf(1,2*st.mod)*(1.f/am_sqrtf(am_sqrtf(rate)));
+            float rate=1+22*nvMax(0,st.mod-.5f);
+            /* rate is held for this entire control interval. Preserve
+             * the old multiply/divide order, including partial blocks. */
+            for(unsigned j=0;j<8;j++){
+                phaseStep[j]=2.f*rates[j]*rate/S;
+                apStep[j]=2.f*apRates[j]*rate/S;
+            }
+            depth=16*(S/48000.f)*nvMin(1,2*st.mod)*(1.f/am_sqrtf(am_sqrtf(rate)));
         }
         smooth(&st.mix,mix,smoothStep);smooth(&st.mod,mod,smoothStep);
         smooth(&st.shimmer,shimmer,smoothStep);smooth(&st.volume,vol,smoothStep);
         smooth(&st.activity,*on?1:0,smoothStep);smooth(&st.ensLevel,level,ensStep);
-        st.room+=am_clampf(st.targetRoom-st.room,-2.17687e-6f,2.17687e-6f);
+        st.room+=nvClamp(st.targetRoom-st.room,-2.17687e-6f,2.17687e-6f);
         float l=__builtin_isfinite(d[i])?d[i]:0,r=__builtin_isfinite(d[i+1])?d[i+1]:0;
         float in[]={l*st.activity,r*st.activity},core=0;
         if(st.ensLevel>0){
@@ -228,7 +260,7 @@ static void process(float*d,uint16_t n,volatile uint16_t*k,uint8_t*b,uint8_t*on,
             st.midSide+=st.bSmooth*(mid*side-st.midSide);
             if((st.control&15u)==1u){
                 const float total=st.sidePower+st.midPower+1e-16f;
-                const float target=am_clampf(2.5f*(st.sidePower/total-.56f),0,1);
+                const float target=nvClamp(2.5f*(st.sidePower/total-.56f),0,1);
                 st.sideBlend+=.12f*(target-st.sideBlend);
                 /* Align the alternative to the mid sign when one input
                  * dominates. Near equal levels retain the previous sign. */
@@ -236,11 +268,11 @@ static void process(float*d,uint16_t n,volatile uint16_t*k,uint8_t*b,uint8_t*on,
                 else if(st.midSide<-.04f*total)st.sideSign=-1.f;
                 st.sidePolarity+=.18f*(st.sideSign-st.sidePolarity);
             }
-            const float forte=am_clampf((st.ensLevel-.9f)*(1.f/1.6f),0,1);
+            const float forte=nvClamp((st.ensLevel-.9f)*(1.f/1.6f),0,1);
             float es[3];ensemble(mid+st.sideBlend*(st.sidePolarity*side-mid),forte,es);
             float det=am_fabsf(in[0])+am_fabsf(in[1]);
             st.bFast+=(det-st.bFast)*(det>st.bFast?st.bFastAttack:st.bRelease);
-            st.bSlow=am_minf(st.bFast,st.bSlow+st.bAttack*(st.bFast-st.bSlow));
+            st.bSlow=nvMin(st.bFast,st.bSlow+st.bAttack*(st.bFast-st.bSlow));
             const float amount=.4f*st.ensLevel;
             const float target=1-amount*(1-st.bSlow/(st.bFast+1e-9f));
             st.bGain+=st.bSmooth*(target-st.bGain);
@@ -252,19 +284,24 @@ static void process(float*d,uint16_t n,volatile uint16_t*k,uint8_t*b,uint8_t*on,
             st.coreLow+=st.polelo*(1.5f*st.ensLevel*es[2]-st.coreLow);core=st.coreLow;
         }else{st.coreLow=0;if(st.ensDirty)resetensemble();}
         if(st.preFade>=1&&am_fabsf(st.preB-preTarget)>.5f){st.preA=st.preB;st.preB=preTarget;st.preFade=0;}
-        st.preFade=am_minf(1,st.preFade+preStep);
+        st.preFade=nvMin(1,st.preFade+preStep);
         for(unsigned c=0;c<2;c++){
             float x=in[c]+.5f*core;st.inhi[c]+=st.polehi*(x-st.inhi[c]);x-=st.inhi[c];
             st.inlo[c]+=st.polelo*(x-st.inlo[c]);
-            float v=am_clampf(st.inlo[c],-3.9995f,3.9995f)*8192;
+            float v=nvClamp(st.inlo[c],-3.9995f,3.9995f)*8192;
             predelay()[2*st.prepos+c]=(int16_t)(v+(v<0?-.5f:.5f));
-            float a=pre(c,st.preA);x=a+st.preFade*(pre(c,st.preB)-a);
+            /* The signed 16-bit taps and their difference are exact in
+             * binary32, so a completed fade reduces to its new tap. */
+            x=pre(c,st.preB);
+            if(st.preFade<1.f){
+                float a=pre(c,st.preA);x=a+st.preFade*(x-a);
+            }
             for(unsigned j=0;j<4;j++)x=ap(&st.diff[c*4+j],x,st.diffg);
             in[c]=x;
         }
         if(++st.prepos==PRE_N)st.prepos=0;
         float taps[8],ataps[8],v[8],wl=0,wr0=0;
-        float amp=depth*(.55f+.45f*st.room),apd=9.1875f*am_minf(1,st.mod/.3f);
+        float amp=depth*(.55f+.45f*st.room),apd=9.1875f*nvMin(1,st.mod/.3f);
         if(st.mod<.0001f){
             /* The allpass distances are integral. Keep cubic for the
              * fractional tank taps of small rooms and moving Decay. */
@@ -276,8 +313,8 @@ static void process(float*d,uint16_t n,volatile uint16_t*k,uint8_t*b,uint8_t*on,
                 ataps[j]=history()[st.ap[j].offset+at(&st.ap[j],apLengths[j]-11)];
             }
         }else for(unsigned j=0;j<8;j++){
-            st.phase[j]+=2.f*rates[j]*rate/S; if(st.phase[j]>=1)st.phase[j]-=2;
-            st.aphase[j]+=2.f*apRates[j]*rate/S; if(st.aphase[j]>=1)st.aphase[j]-=2;
+            st.phase[j]+=phaseStep[j]; if(st.phase[j]>=1)st.phase[j]-=2;
+            st.aphase[j]+=apStep[j]; if(st.aphase[j]>=1)st.aphase[j]-=2;
             taps[j]=cubic(&st.tank[j],lengths[j]*st.room+17+amp*wave(st.phase[j]));
             ataps[j]=cubic(&st.ap[j],apLengths[j]-11+apd*wave(st.aphase[j]));
         }
@@ -294,10 +331,10 @@ static void process(float*d,uint16_t n,volatile uint16_t*k,uint8_t*b,uint8_t*on,
             }
         for(unsigned j=0;j<8;j++){
             float x=norm*(v[j]+.5f*(in[0]+(j&1?-in[1]:in[1])));
-            wr(&st.tank[j],__builtin_isfinite(x)?am_clampf(x,-32,32):0);advance(&st.tank[j]);
+            wr(&st.tank[j],__builtin_isfinite(x)?nvClamp(x,-32,32):0);advance(&st.tank[j]);
         }
         float wet=st.mix*st.mix*am_sqrtf(st.mix)*.5f;
-        float dry=1+(am_minf(1,2*(1-st.mix))-1)*st.activity;
+        float dry=1+(nvMin(1,2*(1-st.mix))-1)*st.activity;
         float output=1+(st.volume-1)*st.activity;
         d[i]=l*dry*output+wl*wet*st.volume;d[i+1]=r*dry*output+wr0*wet*st.volume;
     }

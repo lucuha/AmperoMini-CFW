@@ -316,16 +316,21 @@ static float attackDistance(float r) {
   return upFloor(r,fade)+(r-1.f)/r*(kAttackGuard+minJump(r,fade)+preroll(r)+4)+32.f;
 }
 
+// Use whole sample stores instead of the overlay runtime's byte memset.
+__attribute__((noinline)) static void clearFloats(float *dst,unsigned n) {
+  for(unsigned i=0;i<n;++i)dst[i]=0.f;
+}
+
 static void resetState(void) {
   // Inactive voices are cleared when they start; this keeps the clearing
   // on re-enable (in the audio callback) to the voices in use.
   dsp.write_=0;   // positions are compared as modular differences
   for(unsigned vi=0;vi<2;++vi)if(dsp.voice_[vi].active)resetVoice(&dsp.voice_[vi]);
-  memset(dsp.ana_,0,sizeof(dsp.ana_));
+  clearFloats(dsp.ana_,2*kAna);
   biquad_clear(&dsp.anaLp_);
   for(unsigned fi=0;fi<2;++fi)svf_clear(&dsp.hicut_[fi]);
   dsp.hpState_=dsp.fast_=dsp.slow_=0;dsp.hold_=0;
-  memset(dsp.rise_,0,sizeof(dsp.rise_));
+  clearFloats(dsp.rise_,kRise);
 }
 static void resetVoice(Voice *v) {
   // Invalidate instead of clearing 16 KiB in a real-time callback.
@@ -343,23 +348,33 @@ static void resetVoice(Voice *v) {
 }
 
 static float read(const Voice *v,uint32_t base,float dist) {
-  const int di=((int)(dist));
-  const float fr=dist-di;
-  uint32_t i0=base-((uint32_t)(di));
-  float mu=0;
-  if(fr>0) { --i0;mu=1.f-fr; }
+  // Distances are clamped to [5,kFar]. Round once towards +infinity;
+  // the residue is the forward phase from the older integer tap.
+  const float whole=__builtin_ceilf(dist);
+  const uint32_t i0=base-(uint32_t)whole;
+  const float mu=whole-dist;
   const float ph=mu*kPhases;
-  const int pi=min(((int)(ph)),((int)(kPhases))-1);
+  const int pi=(int)ph;  // mu < 1 and kPhases is a power of two
   const float pf=ph-pi;
   const float *c0=dsp.kernel_[pi],*c1=dsp.kernel_[pi+1];
   const uint32_t start=i0-3u;
   const float *s=v->buf+(start&kMask);
   float initial[kTaps];
   if(v->valid<kSize && (v->valid<kTaps || start-v->firstWrite>v->valid-kTaps)) {
+    // Entire window precedes the first valid sample (modulo 2^32).
+    const uint32_t offset=start-v->firstWrite;
+    if(offset>=v->valid && offset<=UINT32_MAX-(kTaps-1u))return 0.f;
     for(unsigned k=0;k<kTaps;++k)initial[k]=(start+k-v->firstWrite<v->valid)?s[k]:0.f;
     s=initial;
   }
   float a0=0,a1=0;
+  // Octave shifts often land exactly on polyphase table entries.
+  if(pf==0.f) {
+    for(unsigned k=0;k<kTaps;k+=2) {
+      a0+=s[k]*c0[k];a1+=s[k+1]*c0[k+1];
+    }
+    return a0+a1;
+  }
   for(unsigned k=0;k<kTaps;k+=2) {
     a0+=s[k]*(c0[k]+pf*(c1[k]-c0[k]));
     a1+=s[k+1]*(c0[k+1]+pf*(c1[k+1]-c0[k+1]));
@@ -387,10 +402,10 @@ static void updateRatio(Voice *v) {
   if(v->semis!=v->target) {
     v->semis+=v->step;
     if((v->step>0&&v->semis>=v->target)||(v->step<=0&&v->semis<=v->target))v->semis=v->target;
+    v->ratio=chr_exp2(v->semis*(1.f/12.f));
   }
-  v->ratio=chr_exp2(v->semis*(1.f/12.f));
-  // Pre-filter for the ratio the voice is heading to as well.
-  const float aaRatio=max(v->ratio,chr_exp2(v->target*(1.f/12.f)));
+  // resetVoice already seeded ratio. Reuse it once the glide settles.
+  const float aaRatio=v->semis==v->target?v->ratio:max(v->ratio,chr_exp2(v->target*(1.f/12.f)));
   if(chr_fabs(aaRatio-v->aaRatio)>1e-4f*aaRatio)designAntiAlias(v,aaRatio);
   if(v->aaOn && glideCutoff(&v->aaCut,v->aaTarget))tuneAntiAlias(v);
 }
@@ -463,7 +478,9 @@ static bool startSearch(Voice *v,bool up) {
   v->bestScore=-1e9f;v->bestS=v->prefer;
   v->kr0=((p1-(kDec-1))/kDec)-kWin/2;
   float e=0;
-  for(unsigned j=0;j<kWin;++j) { const float x=dsp.ana_[(v->kr0+j)&(kAna-1)];v->ref[j]=x;e+=x*x; }
+  // Both halves of the analysis ring are updated together.
+  const float *ref=dsp.ana_+(v->kr0&(kAna-1));
+  for(unsigned j=0;j<kWin;++j) { const float x=ref[j];v->ref[j]=x;e+=x*x; }
   v->refEnergy=e;
   v->state=Searching;
   return true;
@@ -497,14 +514,17 @@ static void searchStep(Voice *v) {
   v->next=end;
 }
 
-static void copyRing(const Voice *v,float *to,uint32_t from,unsigned n) {
+// The overlay's generic memcpy is a byte loop. Copy whole float samples,
+// splitting only once on wrap. Keep invalid startup taps zero-filled.
+__attribute__((noinline)) static void copyRing(const Voice *v,float *restrict to,uint32_t from,unsigned n) {
   if(v->valid<kSize && (v->valid<n || from-v->firstWrite>v->valid-n)) {
     for(unsigned i=0;i<n;++i)to[i]=(from+i-v->firstWrite<v->valid)?v->buf[(from+i)&kMask]:0.f;
     return;
   }
   const unsigned at=from&kMask,first=min(n,kSize-at);
-  memcpy(to,v->buf+at,first*sizeof(float));
-  memcpy(to+first,v->buf,(n-first)*sizeof(float));
+  const float *src=v->buf+at;
+  for(unsigned i=0;i<first;++i)to[i]=src[i];
+  if(first<n)for(unsigned i=0;i<n-first;++i)to[first+i]=v->buf[i];
 }
 
 static void finishSearch(Voice *v) {
@@ -774,8 +794,12 @@ static void processChunk(float *left,float *right,unsigned n,bool enabled) {
     const float start=v->level;
     v->level+=(v->levelTarget-v->level)*dsp.chunkSmooth_;
     if(v->levelTarget<=0.f && v->level<1e-4f) { v->level=0;v->active=false; }
-    const float inc=(v->level-start)/n;
-    for(unsigned i=0;i<n;++i)voiceOut[vi][i]*=start+inc*(i+1);
+    if(v->level==start) {
+      if(start!=1.f)for(unsigned i=0;i<n;++i)voiceOut[vi][i]*=start;
+    } else {
+      const float inc=(v->level-start)/n;
+      for(unsigned i=0;i<n;++i)voiceOut[vi][i]*=start+inc*(i+1);
+    }
     any=true;
   }
   if(!any)for(unsigned i=0;i<n;++i)voiceOut[0][i]=voiceOut[1][i]=0;

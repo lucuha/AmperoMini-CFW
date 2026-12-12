@@ -18,7 +18,7 @@ python Tools/import_official_inputs.py "/path/to/extracted/official/source"
 python Tools/build_firmware.py --tuned-build --chlorine-preview --nam-bank --build-dir build/cfw
 ```
 
-The result is `build/cfw/Ampero_Mini_USB.bin`. The build never writes to your pedal. Back up presets and IRs and verify that you have a recovery method first. Do not assume preset compatibility between this build and any other custom build. The tuned build uses the DSP cycle counter (independent of optional `--audio-profile` developer diagnostics) to let audio finish before it runs small CHR Denoise Learn tasks. Re-Learn keeps the existing profile active until the new one is ready; if it cannot finish in time, it keeps the previous profile. The public build is checked in software; the corresponding optimization was also tested on an Ampero Mini in a separate development build.
+The result is `build/cfw/Ampero_Mini_USB.bin`. The build never writes to your pedal. Back up presets and IRs and verify that you have a recovery method first. Do not assume preset compatibility between this build and any other custom build. The tuned build uses the DSP cycle counter (independent of optional `--audio-profile` developer diagnostics) to let audio finish before it runs small CHR Denoise Learn tasks. Re-Learn keeps the existing profile active until the new one is ready; if it cannot finish in time, it keeps the previous profile. The Denoise Learn scheduler was tested on an Ampero Mini in a separate development build. The Nimbus and Pitch Shift optimizations retain their original controls and latency; their peak instruction counts improved in software checks, but on-device performance has not yet been measured.
 
 ## Controls and PC tools
 
